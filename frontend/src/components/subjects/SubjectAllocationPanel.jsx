@@ -36,7 +36,7 @@ function SubjectAllocationPanel({ subject, onDone, onCancel }) {
         setFacultyOptions(Array.isArray(facs) ? facs : []);
         setLoading(false);
       })
-      .catch((err) => {
+      .catch(() => {
         if (!cancelled) {
           setError("Couldn't load allocations");
           setLoading(false);
@@ -80,7 +80,7 @@ function SubjectAllocationPanel({ subject, onDone, onCancel }) {
       await api.delete(`/subjects/allocations/${allocationId}/`);
       setAllocations((prev) => prev.filter((a) => a.id !== allocationId));
       toast.success("Faculty allocation removed");
-    } catch (err) {
+    } catch {
       toast.error("Couldn't remove allocation");
     }
   };

@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Loader2, Search, Plus, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Plus, TriangleAlert } from "lucide-react";
 import { format } from "date-fns";
 import api from "../../services/api";
-import { useSearchInput } from "../../hooks/useSearchInput";
 import PageHeader from "../admin/PageHeader";
 import Button from "../ui/Button";
 import Select from "../ui/Select";
@@ -88,8 +87,7 @@ function AttendanceSessionList() {
   const totalPages = data ? Math.max(1, Math.ceil(data.count / PAGE_SIZE)) : 1;
   const from = data?.count ? (page - 1) * PAGE_SIZE + 1 : 0;
   const to = data ? Math.min(page * PAGE_SIZE, data.count) : 0;
-  const activeFilters = [subject].filter(Boolean).length;
-
+  
   return (
     <>
       <PageHeader

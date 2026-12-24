@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import api from '../../services/api';
 import { AlertCircle, Edit2, Trash2, ArrowLeft, Calendar, MapPin, Users, LogIn, LogOut } from 'lucide-react';
 import toast from 'react-hot-toast';
+import useBasePath from '../../hooks/useBasePath';
 
 export default function EventDetail() {
+  const base = useBasePath();
   const navigate = useNavigate();
   const { id } = useParams();
   const [event, setEvent] = useState(null);
@@ -28,7 +30,7 @@ export default function EventDetail() {
       const response = await api.get('/events/registrations/my_registrations/');
       const myRegistration = response.data.results?.find((r) => r.event === parseInt(id)) || response.data.find((r) => r.event === parseInt(id));
       setIsRegistered(!!myRegistration);
-    } catch (err) {
+    } catch {
       console.error('Failed to check registration status');
     }
   };
@@ -54,6 +56,7 @@ export default function EventDetail() {
       checkRegistration();
     }, 0);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const handlePublish = async () => {
@@ -93,7 +96,7 @@ export default function EventDetail() {
       toast.success('Event deleted successfully');
       // Add slight delay to ensure backend has time to process
       setTimeout(() => {
-        navigate('/faculty/events');
+        navigate(`${base}/events`);
       }, 500);
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Failed to delete event');
@@ -229,7 +232,7 @@ export default function EventDetail() {
             {isFacultyOrAdmin && (
               <div className="flex gap-2 ml-auto">
                 <Link
-                  to={`/faculty/events/${id}/edit`}
+                  to={`${base}/events/${id}/edit`}
                   className="p-2 hover:bg-surface-secondary rounded-lg transition"
                   title="Edit"
                 >
@@ -317,7 +320,7 @@ export default function EventDetail() {
           <div className="bg-surface rounded-lg border border-line p-6">
             <h2 className="text-lg font-semibold text-ink mb-4">Registrations</h2>
             <Link
-              to={`/faculty/events/${id}/registrations`}
+              to={`${base}/events/${id}/registrations`}
               className="inline-flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg font-medium transition"
             >
               <Users size={18} />

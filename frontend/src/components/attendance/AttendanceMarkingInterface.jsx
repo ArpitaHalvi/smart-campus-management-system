@@ -120,7 +120,7 @@ function AttendanceMarkingInterface() {
           setAttendanceRecords(records);
           setLoadingStudents(false);
         })
-        .catch((err) => {
+        .catch(() => {
           if (cancelled) return;
           toast.error("Couldn't load students for this class");
           setLoadingStudents(false);
@@ -130,6 +130,7 @@ function AttendanceMarkingInterface() {
       cancelled = true;
       clearTimeout(timer);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waitingForFaculty, subject, section, attendanceDate, sessionNumber]);
 
   // Wait for faculty ID to load before enabling marking
@@ -200,7 +201,7 @@ function AttendanceMarkingInterface() {
           status: attendanceRecords[s.id],
         }));
 
-      const bulkRes = await api.post("/attendance/records/bulk/", {
+      await api.post("/attendance/records/bulk/", {
         session: sessionId,
         records,
       });

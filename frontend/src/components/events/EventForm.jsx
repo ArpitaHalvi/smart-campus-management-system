@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../../services/api';
 import { AlertCircle, Save, X } from 'lucide-react';
 import toast from 'react-hot-toast';
+import useBasePath from '../../hooks/useBasePath';
 
 export default function EventForm() {
+  const base = useBasePath();
   const navigate = useNavigate();
   const { id } = useParams();
   const [loading, setLoading] = useState(Boolean(id));
@@ -69,6 +71,7 @@ export default function EventForm() {
       }
     }, 0);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const handleInputChange = (e) => {
@@ -116,7 +119,7 @@ export default function EventForm() {
         toast.success('Event created successfully');
       }
 
-      navigate('/faculty/events');
+      navigate(`${base}/events`);
     } catch (err) {
       const errorMsg = err.response?.data?.detail || err.response?.data || 'Failed to save event';
       setError(JSON.stringify(errorMsg));

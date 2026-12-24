@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Download, Printer, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import api from "../../services/api";
 import PageHeader from "../../components/admin/PageHeader";
+import { ExportButtons } from "./ReportKit";
 
 const PAGE_SIZE = 25;
 
@@ -13,13 +14,14 @@ function StudentReports() {
     section: "",
     account_status: "all",
     record: "all",
+    date_from: "",
+    date_to: "",
   });
   const [options, setOptions] = useState({ departments: [], semesters: [], sections: [] });
   const [report, setReport] = useState(null);
   const [page, setPage] = useState(1);
   const [loadedKey, setLoadedKey] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [exporting, setExporting] = useState(false);
   const requestKey = JSON.stringify([filters, page]);
   const loading = loadedKey !== requestKey;
 
@@ -74,28 +76,6 @@ function StudentReports() {
     setPage(1);
   };
 
-  const exportCsv = async () => {
-    setExporting(true);
-    try {
-      const response = await api.get("/reports/students/export/", {
-        params: Object.fromEntries(Object.entries(filters).filter(([, value]) => value && value !== "all")),
-        responseType: "blob",
-      });
-      const url = URL.createObjectURL(response.data);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "student-report.csv";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch {
-      setFailed(true);
-    } finally {
-      setExporting(false);
-    }
-  };
-
   const totalPages = Math.max(1, Math.ceil((report?.count ?? 0) / PAGE_SIZE));
 
   return (
@@ -103,22 +83,7 @@ function StudentReports() {
       <PageHeader
         title="Student reports"
         description="Search and filter student enrollment and account status."
-        actions={
-          <div className="print:hidden flex gap-2">
-            <button type="button" onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong px-4 text-sm font-medium hover:bg-surface-secondary">
-              <Printer size={16} aria-hidden="true" /> Print / Save PDF
-            </button>
-            <button
-              type="button"
-              onClick={exportCsv}
-              disabled={exporting || !report?.count}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Download size={16} aria-hidden="true" />
-              {exporting ? "Preparing CSV…" : "Export CSV"}
-            </button>
-          </div>
-        }
+        actions={<ExportButtons path="/reports/students/export/" params={filters} filename="student-report" disabled={!report?.count} onError={() => setFailed(true)} />}
       />
 
       <section aria-label="Report filters" className="print:hidden mt-5 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-surface p-4">

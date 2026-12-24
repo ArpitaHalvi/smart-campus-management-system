@@ -291,3 +291,117 @@ class AdminDashboardTests(TestCase):
         })
 
         self.assertEqual(response.status_code, 400)
+
+
+class AdminDashboardDataTests(DashboardBase):
+    """M4-01 to M4-22: every card and chart is backed by real data."""
+
+    def setUp(self):
+        from datetime import timedelta as td
+        from assignments.models import Assignment, AssignmentSubmission
+        from events.models import Event, EventRegistration
+        from notices.models import Notice, NoticeAudience
+
+        now = timezone.now()
+        today = timezone.localdate()
+        # classes today and attendance today
+        Timetable.objects.create(section=self.sec_a, subject=self.maths, faculty=self.fac,
+                                 day=DAYS[today.weekday()] if today.weekday() < 6 else 'MONDAY',
+                                 start_time=time(9), end_time=time(10), room='R1')
+        self.mark(self.maths, today, 'PRESENT')
+        self.mark(self.maths, today, 'ABSENT', number=2)
+        # assignments
+        self.assignment = Assignment.objects.create(
+            title='HW', description='d', semester=self.sem1, section=self.sec_a, subject=self.maths,
+            created_by=self.faculty, deadline=now + td(days=2), max_marks=10, is_published=True)
+        AssignmentSubmission.objects.create(assignment=self.assignment, student=self.student,
+                                            submitted_at=now, status='submitted')
+        # event and notice
+        self.event = Event.objects.create(
+            title='Fest', description='d', venue='V', organizer=self.faculty, is_published=True,
+            organizing_department=self.dept, start_datetime=now + td(days=4),
+            end_datetime=now + td(days=4, hours=2), registration_deadline=now + td(days=3))
+        EventRegistration.objects.create(event=self.event, student=self.student)
+        notice = Notice.objects.create(title='N', content='c', created_by=self.admin, is_published=True)
+        NoticeAudience.objects.create(notice=notice, audience_type='ALL')
+        Notice.objects.create(title='Old', content='c', created_by=self.admin, is_published=True,
+                              expires_at=now - td(days=1))
+
+    def data(self, **params):
+        res = self.as_admin().get('/api/dashboard/', params)
+        self.assertEqual(res.status_code, 200, res.data)
+        return res.data
+
+    def test_no_card_or_chart_is_unavailable_any_more(self):
+        d = self.data()
+        self.assertEqual(d['unavailable_metrics'], [])
+        for key, value in d['stats'].items():
+            if key not in ('todays_attendance',):
+                self.assertIsNotNone(value, key)
+        for key in ('faculty_distribution', 'attendance_trends', 'department_attendance',
+                    'assignment_status', 'event_participation'):
+            self.assertIsNotNone(d[key], key)
+
+    def test_cards(self):
+        s = self.data()['stats']
+        self.assertEqual(s['total_subjects'], 2)                     # M4-04
+        self.assertEqual(s['todays_attendance'], 50.0)               # M4-08
+        self.assertEqual(s['todays_attendance_detail']['present'], 1)
+        self.assertEqual(s['pending_assignments'], 1)                # M4-09
+        self.assertEqual(s['upcoming_events'], 1)                    # M4-10
+        self.assertEqual(s['active_notices'], 1)                     # M4-11: the expired one is not counted
+
+    def test_todays_classes_counts_only_today(self):
+        today = timezone.localdate()
+        expected = 1 if today.weekday() < 6 else 0
+        if today.weekday() == 6:
+            Timetable.objects.all().delete()
+        self.assertEqual(self.data()['stats']['todays_classes'], expected)
+
+    def test_charts(self):
+        d = self.data()
+        self.assertEqual(d['faculty_distribution'], [{'faculty': 1, 'department': 'Computer Science'}])        # M4-14
+        self.assertEqual(d['attendance_trends'][-1]['percentage'], 50.0)                                       # M4-15
+        self.assertEqual(d['department_attendance'], [{'department': 'Computer Science', 'total': 2, 'percentage': 50.0}])  # M4-16
+        status = {r['status']: r['count'] for r in d['assignment_status']}                                     # M4-17
+        self.assertEqual(status, {'Pending': 0, 'Submitted': 1, 'Late': 0, 'Evaluated': 0})
+        self.assertEqual(d['event_participation'], [{'event': 'Fest', 'registered': 1, 'attended': 0}])        # M4-18
+
+    def test_unpublished_and_cancelled_events_stay_out_of_the_participation_chart(self):
+        from events.models import Event
+        Event.objects.filter(id=self.event.id).update(status='CANCELLED')
+        self.assertEqual(self.data()['event_participation'], [])
+        self.assertEqual(self.data()['stats']['upcoming_events'], 0)
+
+    def test_m4_12_recent_activities_mix_students_notices_assignments_events(self):
+        kinds = {a['type'] for a in self.data()['recent_activities']}
+        self.assertEqual(kinds, {'student', 'notice', 'assignment', 'event'})
+        student_row = next(a for a in self.data()['recent_activities'] if a['type'] == 'student')
+        self.assertEqual(student_row['enrollment_number'], 'SC20260001')   # old fields kept
+
+    def test_m4_21_department_filter(self):
+        d = self.data(department=self.dept2.id)
+        self.assertEqual(d['stats']['total_subjects'], 0)
+        self.assertEqual(d['stats']['upcoming_events'], 0)
+        self.assertEqual(d['stats']['todays_classes'], 0)
+        self.assertEqual(d['attendance_trends'], [])
+        self.assertEqual(d['faculty_distribution'], [])
+
+    def test_m4_22_semester_filter(self):
+        d = self.data(semester=self.sem2.id)
+        self.assertEqual(d['stats']['total_subjects'], 0)
+        self.assertEqual(d['stats']['pending_assignments'], 0)
+        self.assertEqual(d['department_attendance'], [])
+
+    def test_m4_20_date_range_narrows_the_time_based_charts(self):
+        far = '2020-01-01'
+        d = self.data(date_from=far, date_to='2020-12-31')
+        self.assertEqual(d['attendance_trends'], [])
+        self.assertEqual(d['event_participation'], [])
+        self.assertEqual(sum(r['count'] for r in d['assignment_status']), 0)
+
+    def test_attendance_card_is_empty_not_zero_when_nothing_is_marked_today(self):
+        AttendanceRecord.objects.all().delete()
+        d = self.data()
+        self.assertIsNone(d['stats']['todays_attendance'])
+        self.assertEqual(d['stats']['todays_attendance_detail']['total'], 0)

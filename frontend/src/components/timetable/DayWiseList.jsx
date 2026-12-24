@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 
 const DAYS_ORDER = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
 

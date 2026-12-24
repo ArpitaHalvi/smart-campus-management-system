@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../../services/api';
 import { AlertCircle, Upload, X } from 'lucide-react';
@@ -34,7 +34,7 @@ export default function SubmissionUpload() {
       if (mySubmission) {
         setExistingSubmission(mySubmission);
       }
-    } catch (err) {
+    } catch {
       console.error('Failed to load existing submission');
     }
   };
@@ -46,6 +46,7 @@ export default function SubmissionUpload() {
       loadExistingSubmission();
     }, 0);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const handleFileChange = (e) => {

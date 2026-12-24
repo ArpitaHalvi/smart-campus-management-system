@@ -3,6 +3,72 @@ from django.utils import timezone
 
 from .models import Notice, NoticeAudience
 
+AUDIENCE_TARGET = {
+    'DEPARTMENT': ('department', 'academics.Department'),
+    'SEMESTER': ('semester', 'academics.Semester'),
+    'SECTION': ('section', 'academics.Section'),
+    'STUDENT': ('user', 'accounts.User'),
+    'FACULTY': ('user', 'accounts.User'),
+}
+
+
+def normalize_audience_data(value):
+    """
+    Multipart forms (what the frontend sends) deliver the audience list as JSON
+    text, so each entry may be a string holding a list or an object. Turn all of
+    that into a flat list of objects, and check each one points at something real.
+    """
+    import json
+    from django.apps import apps
+
+    items = []
+    for entry in value:
+        if isinstance(entry, str):
+            try:
+                entry = json.loads(entry)
+            except json.JSONDecodeError:
+                raise serializers.ValidationError('Invalid JSON format for audience_data.')
+        if isinstance(entry, dict):
+            items.append(entry)
+        elif isinstance(entry, list):
+            items.extend(entry)
+        else:
+            raise serializers.ValidationError('Each audience must be an object.')
+
+    valid_types = {choice for choice, _ in NoticeAudience.AUDIENCE_TYPE_CHOICES}
+    for item in items:
+        if not isinstance(item, dict) or item.get('audience_type') not in valid_types:
+            raise serializers.ValidationError(
+                'Each audience needs an audience_type of: ' + ', '.join(sorted(valid_types)) + '.')
+        target = AUDIENCE_TARGET.get(item['audience_type'])
+        if target:
+            field, model_label = target
+            pk = item.get(field)
+            if not pk:
+                raise serializers.ValidationError(f"A {item['audience_type']} audience needs a '{field}'.")
+            model = apps.get_model(model_label)
+            try:
+                exists = model.objects.filter(pk=pk).exists()
+            except (ValueError, TypeError):
+                exists = False
+            if not exists:
+                raise serializers.ValidationError(f"The {field} chosen for a {item['audience_type']} audience does not exist.")
+    if not items:
+        raise serializers.ValidationError('At least one audience must be specified.')
+    return items
+
+
+def save_audiences(notice, items):
+    for item in items:
+        NoticeAudience.objects.create(
+            notice=notice,
+            audience_type=item['audience_type'],
+            department_id=item.get('department'),
+            semester_id=item.get('semester'),
+            section_id=item.get('section'),
+            user_id=item.get('user'),
+        )
+
 
 class NoticeAudienceSerializer(serializers.ModelSerializer):
     """Serializer for NoticeAudience."""
@@ -50,6 +116,7 @@ class NoticeSerializer(serializers.ModelSerializer):
         read_only=True
     )
     audiences = NoticeAudienceSerializer(many=True, read_only=True)
+    audience_data = serializers.ListField(child=serializers.JSONField(), write_only=True, required=False)
     is_active = serializers.BooleanField(read_only=True)
 
     class Meta:
@@ -58,12 +125,24 @@ class NoticeSerializer(serializers.ModelSerializer):
             'id', 'title', 'description', 'category', 'content',
             'attachment', 'is_published', 'published_at', 'is_pinned',
             'expires_at', 'is_archived', 'created_by', 'created_by_name',
-            'audiences', 'is_active', 'created_at', 'updated_at'
+            'audiences', 'audience_data', 'is_active', 'created_at', 'updated_at'
         ]
         read_only_fields = [
             'id', 'created_by', 'created_by_name', 'published_at',
             'audiences', 'is_active', 'created_at', 'updated_at'
         ]
+
+    def validate_audience_data(self, value):
+        return normalize_audience_data(value)
+
+    def update(self, instance, validated_data):
+        """Editing may replace who the notice is for (only when audience_data is sent)."""
+        audience_data = validated_data.pop('audience_data', None)
+        instance = super().update(instance, validated_data)
+        if audience_data is not None:
+            instance.audiences.all().delete()
+            save_audiences(instance, audience_data)
+        return instance
 
     def validate(self, attrs):
         """Cross-field validation."""
@@ -124,56 +203,20 @@ class NoticeCreateSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id']
 
-    def create(self, validated_data):
-        """Create notice with audiences."""
-        import json
-        audience_data = validated_data.pop('audience_data', [])
-        
-        # Parse audience_data if it's a JSON string
-        if isinstance(audience_data, str):
-            try:
-                audience_data = json.loads(audience_data)
-            except json.JSONDecodeError:
-                audience_data = []
-        
-        notice = Notice.objects.create(
-            created_by=self.context['request'].user,
-            **validated_data
-        )
-        
-        # Create audience entries
-        for audience_item in audience_data:
-            if isinstance(audience_item, dict):
-                audience_type = audience_item.get('audience_type')
-                
-                audience_obj = NoticeAudience.objects.create(
-                    notice=notice,
-                    audience_type=audience_type,
-                    department_id=audience_item.get('department'),
-                    semester_id=audience_item.get('semester'),
-                    section_id=audience_item.get('section'),
-                    user_id=audience_item.get('user')
-                )
-        
-        return notice
+    def validate_audience_data(self, value):
+        return normalize_audience_data(value)
 
     def validate(self, attrs):
-        """Validate audience data."""
-        import json
-        audience_data = attrs.get('audience_data', [])
-        
-        # Parse audience_data if it's a JSON string
-        if isinstance(audience_data, str):
-            try:
-                audience_data = json.loads(audience_data)
-            except json.JSONDecodeError:
-                raise serializers.ValidationError({
-                    'audience_data': 'Invalid JSON format for audience_data.'
-                })
-        
-        if not audience_data or (isinstance(audience_data, list) and len(audience_data) == 0):
-            raise serializers.ValidationError({
-                'audience_data': 'At least one audience must be specified.'
-            })
-        
+        if 'audience_data' not in attrs:
+            raise serializers.ValidationError({'audience_data': 'At least one audience must be specified.'})
+        expires_at = attrs.get('expires_at')
+        if expires_at and expires_at <= timezone.now():
+            raise serializers.ValidationError({'expires_at': 'Expiry date must be in the future.'})
         return attrs
+
+    def create(self, validated_data):
+        """Create notice with audiences."""
+        audience_data = validated_data.pop('audience_data')
+        notice = Notice.objects.create(created_by=self.context['request'].user, **validated_data)
+        save_audiences(notice, audience_data)
+        return notice

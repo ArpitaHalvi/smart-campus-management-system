@@ -1,18 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../services/api';
 import { Calendar, FileText, Users, ChevronRight, AlertCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
+import useBasePath from '../../hooks/useBasePath';
 
 export default function AssignmentsList() {
+  const base = useBasePath();
   const { user } = useAuth();
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
-  const [filtering, setFiltering] = useState(false);
-
+  
   // Refetch assignments when component comes into focus (e.g., after returning from detail page)
   const fetchAssignments = async () => {
     try {
@@ -36,6 +37,7 @@ export default function AssignmentsList() {
       }
     }, 500);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
   useEffect(() => {
@@ -45,6 +47,7 @@ export default function AssignmentsList() {
       fetchAssignments();
     }, 0);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -56,6 +59,7 @@ export default function AssignmentsList() {
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const formatDate = (dateString) => {
@@ -104,9 +108,9 @@ export default function AssignmentsList() {
       {/* Header */}
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold text-ink">Assignments</h1>
-        {user?.role !== 'STUDENT' && (
+        {user?.role === 'FACULTY' && (
           <Link
-            to="/faculty/assignments/new"
+            to={`${base}/assignments/new`}
             className="bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg font-medium transition"
           >
             + New Assignment
@@ -148,7 +152,7 @@ export default function AssignmentsList() {
                 to={
                   user?.role === 'STUDENT'
                     ? `/student/assignments/${assignment.id}`
-                    : `/faculty/assignments/${assignment.id}`
+                    : `${base}/assignments/${assignment.id}`
                 }
                 className="bg-surface rounded-lg border border-line hover:shadow-md transition p-6"
               >

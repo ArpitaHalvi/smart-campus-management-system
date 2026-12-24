@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Loader2, Edit2 } from "lucide-react";
+import { ArrowLeft, Edit2 } from "lucide-react";
 import { format } from "date-fns";
-import toast from "react-hot-toast";
 import api from "../../services/api";
-import Button from "../ui/Button";
 import AttendanceCorrectionModal from "./AttendanceCorrectionModal";
 import { useAttendanceBase } from "./useAttendanceBase";
 

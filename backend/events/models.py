@@ -4,6 +4,20 @@ from django.core.validators import MinValueValidator
 from django.utils import timezone
 
 
+class EventManager(models.Manager):
+    def sync_statuses(self):
+        """
+        Bring stored statuses in line with the clock (M3-67). Status is derived
+        from the start/end times, so it goes stale as time passes; cancelled
+        events are never touched.
+        """
+        now = timezone.now()
+        live = self.get_queryset().exclude(status='CANCELLED')
+        live.filter(start_datetime__gt=now).exclude(status='UPCOMING').update(status='UPCOMING')
+        live.filter(start_datetime__lte=now, end_datetime__gt=now).exclude(status='ONGOING').update(status='ONGOING')
+        live.filter(end_datetime__lte=now).exclude(status='COMPLETED').update(status='COMPLETED')
+
+
 class Event(models.Model):
     """
     Campus event like seminars, workshops, competitions, etc.
@@ -87,6 +101,8 @@ class Event(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    objects = EventManager()
+
     class Meta:
         ordering = ['start_datetime']
         indexes = [
@@ -99,14 +115,15 @@ class Event(models.Model):
         return f'{self.title} - {self.start_datetime.date()}'
 
     def save(self, *args, **kwargs):
-        """Auto-calculate status based on current time."""
+        """Auto-calculate status based on current time; a cancelled event stays cancelled."""
         now = timezone.now()
-        if now < self.start_datetime:
-            self.status = 'UPCOMING'
-        elif now < self.end_datetime:
-            self.status = 'ONGOING'
-        elif self.status != 'CANCELLED':
-            self.status = 'COMPLETED'
+        if self.status != 'CANCELLED':
+            if now < self.start_datetime:
+                self.status = 'UPCOMING'
+            elif now < self.end_datetime:
+                self.status = 'ONGOING'
+            else:
+                self.status = 'COMPLETED'
         super().save(*args, **kwargs)
 
     @property

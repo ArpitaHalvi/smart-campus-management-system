@@ -1,7 +1,5 @@
-import { format } from "date-fns";
 
 const DAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
-const GRID_COLUMNS = 7; // 1 time column + 6 day columns
 
 /**
  * Weekly timetable grid component.
@@ -65,9 +63,6 @@ function TimetableGrid({ entries, isEditable, onEdit, onDelete }) {
         <tbody>
           {sortedTimes.map((time) => {
             const slotEntries = getSlotEntries(time);
-            const maxRowsInSlot = Math.max(
-              ...DAYS.map((day) => slotEntries[day].length)
-            );
 
             return (
               <tr key={time} className="border-b border-line hover:bg-background last:border-b-0">

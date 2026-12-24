@@ -1,8 +1,6 @@
-import csv
 from datetime import date
 
 from django.db.models import Q
-from django.http import HttpResponse
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
@@ -13,6 +11,8 @@ from accounts.models import User
 from accounts.permissions import IsAdmin
 from academics.models import Department, Semester
 from students.models import Student
+
+from .exporting import csv_safe as _csv_safe, tabular_response
 
 
 class StudentReportSerializer(serializers.ModelSerializer):
@@ -138,51 +138,82 @@ def _csv_safe(value):
 
 
 class StudentReportExportView(APIView):
-    """Download the currently filtered student report as CSV."""
+    """Download the currently filtered student report as CSV (default) or PDF (?export_format=pdf)."""
 
     permission_classes = [IsAdmin]
 
     def get(self, request):
         queryset = _student_report_queryset(request.query_params)
-        response = HttpResponse(content_type='text/csv; charset=utf-8')
-        response['Content-Disposition'] = 'attachment; filename="student-report.csv"'
-        response.write('\ufeff')
-        writer = csv.writer(response)
-        writer.writerow([
-            'Enrollment number', 'First name', 'Last name', 'Email',
-            'Department', 'Semester', 'Academic year', 'Section',
-            'Account status', 'Record status', 'Admission date',
-        ])
-        for student in queryset.iterator():
-            row = [
-                student.enrollment_number,
-                student.user.first_name,
-                student.user.last_name,
-                student.user.email,
-                student.department.name if student.department else '',
-                student.semester.number if student.semester else '',
-                student.semester.academic_year.name if student.semester else '',
-                student.section.name if student.section else '',
-                student.user.status,
-                student.record_status,
-                student.admission_date,
-            ]
-            writer.writerow([_csv_safe(value) for value in row])
-        return response
+        rows = [[
+            student.enrollment_number,
+            student.user.first_name,
+            student.user.last_name,
+            student.user.email,
+            student.department.name if student.department else '',
+            student.semester.number if student.semester else '',
+            student.semester.academic_year.name if student.semester else '',
+            student.section.name if student.section else '',
+            student.user.status,
+            student.record_status,
+            student.admission_date,
+        ] for student in queryset.iterator()]
+        return tabular_response(
+            request, 'student-report', 'Student report',
+            ['Enrollment number', 'First name', 'Last name', 'Email', 'Department', 'Semester',
+             'Academic year', 'Section', 'Account status', 'Record status', 'Admission date'], rows)
 
 
 class FacultyReportSerializer(serializers.ModelSerializer):
     department_heads = serializers.SerializerMethodField()
+    employee_id = serializers.SerializerMethodField()
+    department_name = serializers.SerializerMethodField()
+    designation = serializers.SerializerMethodField()
+    subjects = serializers.SerializerMethodField()
+    subject_count = serializers.SerializerMethodField()
+    classes_per_week = serializers.SerializerMethodField()
+    hours_per_week = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = (
             'id', 'username', 'first_name', 'last_name', 'email',
             'status', 'date_joined', 'last_login', 'department_heads',
+            'employee_id', 'department_name', 'designation',
+            'subjects', 'subject_count', 'classes_per_week', 'hours_per_week',
         )
+
+    def _profile(self, user):
+        return self.context['profiles'].get(user.id)
+
+    def _workload(self, user):
+        return self.context['workload'].get(user.id, {})
 
     def get_department_heads(self, user):
         return self.context['department_heads'].get(user.id, [])
+
+    def get_employee_id(self, user):
+        profile = self._profile(user)
+        return profile.employee_id if profile else None
+
+    def get_department_name(self, user):
+        profile = self._profile(user)
+        return profile.department.name if profile and profile.department else None
+
+    def get_designation(self, user):
+        profile = self._profile(user)
+        return profile.designation if profile else None
+
+    def get_subjects(self, user):
+        return self._workload(user).get('subjects', [])
+
+    def get_subject_count(self, user):
+        return len(self._workload(user).get('subjects', []))
+
+    def get_classes_per_week(self, user):
+        return self._workload(user).get('periods', 0)
+
+    def get_hours_per_week(self, user):
+        return round(self._workload(user).get('minutes', 0) / 60, 1)
 
 
 def _faculty_report_data(params):
@@ -196,6 +227,7 @@ def _faculty_report_data(params):
             | Q(first_name__icontains=search)
             | Q(last_name__icontains=search)
             | Q(email__icontains=search)
+            | Q(faculty_profile__employee_id__icontains=search)
             | Q(headed_departments__name__icontains=search)
         ).distinct()
 
@@ -214,7 +246,13 @@ def _faculty_report_data(params):
     if department:
         if not department.isdigit() or not Department.objects.filter(pk=department).exists():
             raise ValidationError({'department': 'Choose an existing department.'})
-        queryset = queryset.filter(headed_departments__id=department)
+        queryset = queryset.filter(
+            Q(faculty_profile__department_id=department) | Q(headed_departments__id=department)
+        ).distinct()
+
+    designation = params.get('designation', '').strip()
+    if designation:
+        queryset = queryset.filter(faculty_profile__designation__iexact=designation)
 
     start, end = _date_range(params)
     if start:
@@ -223,49 +261,57 @@ def _faculty_report_data(params):
         queryset = queryset.filter(date_joined__date__lte=end)
 
     users = list(queryset)
+    ids = [user.id for user in users]
     departments_by_head = {}
-    for row in Department.objects.filter(head_id__in=[user.id for user in users]).values('head_id', 'name'):
+    for row in Department.objects.filter(head_id__in=ids).values('head_id', 'name'):
         departments_by_head.setdefault(row['head_id'], []).append(row['name'])
-    return users, departments_by_head
+
+    from faculty.models import Faculty
+    from subjects.models import SubjectAllocation
+    from timetable.models import Timetable
+
+    profiles = {f.user_id: f for f in Faculty.objects.filter(user_id__in=ids).select_related('department')}
+    by_faculty_id = {f.id: f.user_id for f in profiles.values()}
+    workload = {}
+    for alloc in SubjectAllocation.objects.filter(faculty_id__in=by_faculty_id, subject__is_active=True).select_related('subject'):
+        entry = workload.setdefault(by_faculty_id[alloc.faculty_id], {'subjects': [], 'periods': 0, 'minutes': 0})
+        entry['subjects'].append(f'{alloc.subject.code} {alloc.subject.name}')
+    for slot in Timetable.objects.filter(faculty_id__in=by_faculty_id):
+        entry = workload.setdefault(by_faculty_id[slot.faculty_id], {'subjects': [], 'periods': 0, 'minutes': 0})
+        entry['periods'] += 1
+        entry['minutes'] += (slot.end_time.hour * 60 + slot.end_time.minute) - (slot.start_time.hour * 60 + slot.start_time.minute)
+    return users, {'department_heads': departments_by_head, 'profiles': profiles, 'workload': workload}
 
 
 class FacultyReportView(APIView):
-    """Filterable faculty directory and account-status report."""
+    """Filterable faculty directory with subject allocation and workload (M4-31 to M4-35)."""
 
     permission_classes = [IsAdmin]
 
     def get(self, request):
-        users, departments_by_head = _faculty_report_data(request.query_params)
+        users, context = _faculty_report_data(request.query_params)
         paginator = StudentReportPagination()
         page = paginator.paginate_queryset(users, request, view=self)
-        serializer = FacultyReportSerializer(
-            page,
-            many=True,
-            context={'department_heads': departments_by_head},
-        )
+        serializer = FacultyReportSerializer(page, many=True, context=context)
         return paginator.get_paginated_response(serializer.data)
 
 
 class FacultyReportExportView(APIView):
-    """Download the currently filtered faculty report as CSV."""
+    """Download the currently filtered faculty report as CSV (default) or PDF (?export_format=pdf)."""
 
     permission_classes = [IsAdmin]
 
     def get(self, request):
-        users, departments_by_head = _faculty_report_data(request.query_params)
-        response = HttpResponse(content_type='text/csv; charset=utf-8')
-        response['Content-Disposition'] = 'attachment; filename="faculty-report.csv"'
-        response.write('\ufeff')
-        writer = csv.writer(response)
-        writer.writerow([
-            'Username', 'First name', 'Last name', 'Email',
-            'Account status', 'Department head of', 'Date joined', 'Last login',
-        ])
-        for user in users:
-            row = [
-                user.username, user.first_name, user.last_name, user.email,
-                user.status, ', '.join(departments_by_head.get(user.id, [])),
-                user.date_joined, user.last_login,
-            ]
-            writer.writerow([_csv_safe(value) for value in row])
-        return response
+        users, context = _faculty_report_data(request.query_params)
+        data = FacultyReportSerializer(users, many=True, context=context).data
+        rows = [[
+            d['username'], d['first_name'], d['last_name'], d['email'], d['status'],
+            ', '.join(d['department_heads']), d['date_joined'], d['last_login'],
+            d['employee_id'], d['department_name'], d['designation'], '; '.join(d['subjects']),
+            d['subject_count'], d['classes_per_week'], d['hours_per_week'],
+        ] for d in data]
+        return tabular_response(
+            request, 'faculty-report', 'Faculty report',
+            ['Username', 'First name', 'Last name', 'Email', 'Account status', 'Department head of',
+             'Date joined', 'Last login', 'Employee ID', 'Department', 'Designation', 'Subjects',
+             'Subject count', 'Periods per week', 'Hours per week'], rows)

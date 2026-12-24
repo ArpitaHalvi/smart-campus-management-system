@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../../services/api';
 import { AlertCircle, Save, X } from 'lucide-react';
 import toast from 'react-hot-toast';
+import useBasePath from '../../hooks/useBasePath';
 
 export default function AssignmentForm() {
+  const base = useBasePath();
   const navigate = useNavigate();
   const { id } = useParams();
   const [loading, setLoading] = useState(Boolean(id));
@@ -13,11 +15,12 @@ export default function AssignmentForm() {
   const [file, setFile] = useState(null);
   const [semesters, setSemesters] = useState([]);
   const [sections, setSections] = useState([]);
+  const [subjects, setSubjects] = useState([]);
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     instructions: '',
-    subject_name: '',
+    subject: '',
     max_marks: 10,
     deadline: '',
     semester: '',
@@ -54,7 +57,7 @@ export default function AssignmentForm() {
         title: response.data.title,
         description: response.data.description,
         instructions: response.data.instructions || '',
-        subject_name: response.data.subject_name,
+        subject: response.data.subject || '',
         max_marks: response.data.max_marks,
         deadline: toDatetimeLocal(response.data.deadline),
         semester: response.data.semester,
@@ -79,13 +82,33 @@ export default function AssignmentForm() {
       }
     }, 0);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  // Subjects taught to the chosen section (the assignment is linked to one of them)
+  useEffect(() => {
+    if (!formData.section) return undefined;
+    let cancelled = false;
+    api
+      .get('/subjects/', { params: { section: formData.section, page_size: 200 } })
+      .then((res) => {
+        if (!cancelled) setSubjects((res.data.results || res.data).filter((item) => item.is_active !== false));
+      })
+      .catch(() => {
+        if (!cancelled) setSubjects([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [formData.section]);
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: type === 'checkbox' ? checked : value
+      [name]: type === 'checkbox' ? checked : value,
+      // a subject belongs to one class, so changing the class clears it
+      ...(name === 'section' || name === 'semester' ? { subject: '' } : {}),
     }));
   };
 
@@ -96,9 +119,8 @@ export default function AssignmentForm() {
         toast.error('File size exceeds 10MB limit');
         return;
       }
-      const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain', 'application/zip'];
-      if (!allowedTypes.includes(selectedFile.type)) {
-        toast.error('Only PDF, DOC, DOCX, TXT, and ZIP files are allowed');
+      if (!/\.(pdf|doc|docx)$/i.test(selectedFile.name)) {
+        toast.error('Only PDF, DOC, and DOCX files are allowed');
         return;
       }
       setFile(selectedFile);
@@ -123,7 +145,7 @@ export default function AssignmentForm() {
       formDataObj.append('title', formData.title);
       formDataObj.append('description', formData.description);
       formDataObj.append('instructions', formData.instructions);
-      formDataObj.append('subject_name', formData.subject_name);
+      formDataObj.append('subject', formData.subject);
       formDataObj.append('max_marks', formData.max_marks);
       formDataObj.append('deadline', formData.deadline);
       formDataObj.append('semester', formData.semester);
@@ -146,11 +168,16 @@ export default function AssignmentForm() {
         toast.success('Assignment created successfully');
       }
 
-      navigate('/faculty/assignments');
+      navigate(`${base}/assignments`);
     } catch (err) {
-      const errorMsg = err.response?.data?.detail || err.response?.data || 'Failed to save assignment';
-      setError(JSON.stringify(errorMsg));
-      toast.error(errorMsg.semester?.[0] || errorMsg.section?.[0] || errorMsg);
+      const data = err.response?.data;
+      // Show the first message from the API, whichever field it belongs to
+      const firstFieldError = data && typeof data === 'object'
+        ? Object.values(data).flat().find((value) => typeof value === 'string')
+        : null;
+      const message = data?.detail || firstFieldError || 'Failed to save assignment';
+      setError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }
@@ -158,7 +185,7 @@ export default function AssignmentForm() {
 
   const validateForm = () => {
     // Check required fields
-    if (!formData.title || !formData.description || !formData.subject_name || !formData.max_marks || !formData.deadline || !formData.semester || !formData.section) {
+    if (!formData.title || !formData.description || !formData.subject || !formData.max_marks || !formData.deadline || !formData.semester || !formData.section) {
       return 'All required fields must be filled.';
     }
 
@@ -216,22 +243,6 @@ export default function AssignmentForm() {
           />
         </div>
 
-        {/* Subject */}
-        <div>
-          <label className="block text-sm font-semibold text-ink-secondary mb-2">
-            Subject *
-          </label>
-          <input
-            type="text"
-            name="subject_name"
-            value={formData.subject_name}
-            onChange={handleInputChange}
-            required
-            placeholder="Enter subject name or code"
-            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-          />
-        </div>
-
         {/* Semester */}
         <div>
           <label className="block text-sm font-semibold text-ink-secondary mb-2">
@@ -272,6 +283,34 @@ export default function AssignmentForm() {
               </option>
             ))}
           </select>
+        </div>
+
+
+        {/* Subject */}
+        <div>
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
+            Subject *
+          </label>
+          <select
+            name="subject"
+            value={formData.subject}
+            onChange={handleInputChange}
+            required
+            disabled={!formData.section}
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:opacity-60"
+          >
+            <option value="">
+              {formData.section ? 'Select a subject' : 'Choose the section first'}
+            </option>
+            {(formData.section ? subjects : []).map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.code} - {item.name}
+              </option>
+            ))}
+          </select>
+          {formData.section && subjects.length === 0 && (
+            <p className="mt-1 text-xs text-ink-muted">No active subjects are set up for this section.</p>
+          )}
         </div>
 
         {/* Description */}

@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../services/api';
 import { AlertCircle, Plus, MessageSquare, Calendar, Pin } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
+import useBasePath from '../../hooks/useBasePath';
 
 export default function NoticesList() {
+  const base = useBasePath();
   const { user } = useAuth();
   const [notices, setNotices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -20,7 +22,7 @@ export default function NoticesList() {
     try {
       const response = await api.get('/auth/user-role/');
       setUserRole(response.data.role);
-    } catch (err) {
+    } catch {
       console.error('Failed to get user role');
     }
   };
@@ -49,6 +51,7 @@ export default function NoticesList() {
       }
     }, 500);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, category]);
 
   useEffect(() => {
@@ -60,13 +63,14 @@ export default function NoticesList() {
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchCategories = async () => {
     try {
       const response = await api.get('/notices/notices/categories/');
       setCategories(response.data);
-    } catch (err) {
+    } catch {
       console.error('Failed to load categories');
     }
   };
@@ -79,6 +83,7 @@ export default function NoticesList() {
       fetchNotices();
     }, 0);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const formatDate = (dateString) => {
@@ -113,7 +118,7 @@ export default function NoticesList() {
         <h1 className="text-3xl font-bold text-ink">Notices</h1>
         {(userRole === 'FACULTY' || userRole === 'ADMIN') && (
           <Link
-            to="/faculty/notices/new"
+            to={`${base}/notices/new`}
             className="bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg font-medium transition flex items-center gap-2"
           >
             <Plus size={18} />
@@ -173,7 +178,7 @@ export default function NoticesList() {
               to={
                 user?.role === 'STUDENT'
                   ? `/student/notices/${notice.id}`
-                  : `/faculty/notices/${notice.id}`
+                  : `${base}/notices/${notice.id}`
               }
               className="bg-surface rounded-lg border border-line hover:shadow-md transition p-6 relative"
             >

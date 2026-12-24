@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Download, Printer, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import api from "../../services/api";
 import PageHeader from "../../components/admin/PageHeader";
+import { ExportButtons } from "./ReportKit";
 
 const PAGE_SIZE = 25;
 
@@ -18,7 +19,6 @@ function FacultyReports() {
   const [page, setPage] = useState(1);
   const [loadedKey, setLoadedKey] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [exporting, setExporting] = useState(false);
   const requestKey = JSON.stringify([filters, page]);
   const loading = loadedKey !== requestKey;
 
@@ -62,28 +62,6 @@ function FacultyReports() {
     setPage(1);
   };
 
-  const exportCsv = async () => {
-    setExporting(true);
-    try {
-      const response = await api.get("/reports/faculty/export/", {
-        params: Object.fromEntries(Object.entries(filters).filter(([, value]) => value && value !== "all")),
-        responseType: "blob",
-      });
-      const url = URL.createObjectURL(response.data);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "faculty-report.csv";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch {
-      setFailed(true);
-    } finally {
-      setExporting(false);
-    }
-  };
-
   const totalPages = Math.max(1, Math.ceil((report?.count ?? 0) / PAGE_SIZE));
 
   return (
@@ -91,16 +69,7 @@ function FacultyReports() {
       <PageHeader
         title="Faculty reports"
         description="Faculty directory, account status, and department head assignments."
-        actions={
-          <div className="print:hidden flex gap-2">
-            <button type="button" onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong px-4 text-sm font-medium hover:bg-surface-secondary">
-              <Printer size={16} aria-hidden="true" /> Print / Save PDF
-            </button>
-            <button type="button" onClick={exportCsv} disabled={exporting || !report?.count} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-white hover:bg-primary-dark disabled:opacity-50">
-              <Download size={16} aria-hidden="true" /> {exporting ? "Preparing…" : "Export CSV"}
-            </button>
-          </div>
-        }
+        actions={<ExportButtons path="/reports/faculty/export/" params={filters} filename="faculty-report" disabled={!report?.count} onError={() => setFailed(true)} />}
       />
 
       <p className="mt-4 rounded-lg border border-line bg-surface px-4 py-3 text-sm text-ink-secondary">
@@ -142,11 +111,15 @@ function FacultyReports() {
       {failed && <p role="alert" className="mt-4 rounded-lg bg-danger/10 px-4 py-3 text-sm font-medium text-danger">Couldn't load the faculty report. Please try again.</p>}
 
       <section aria-busy={loading} className="mt-4 overflow-x-auto rounded-xl border border-line bg-surface">
-        <table className="w-full min-w-[850px] text-left">
+        <table className="w-full min-w-[1100px] text-left">
           <thead>
             <tr className="border-b border-line text-sm text-ink-secondary">
               <th className="h-11 px-4 font-medium">Faculty member</th>
-              <th className="px-3 font-medium">Username</th>
+              <th className="px-3 font-medium">Employee ID</th>
+              <th className="px-3 font-medium">Department</th>
+              <th className="px-3 font-medium">Subjects</th>
+              <th className="px-3 text-right font-medium">Periods / wk</th>
+              <th className="px-3 text-right font-medium">Hours / wk</th>
               <th className="px-3 font-medium">Department head of</th>
               <th className="px-3 font-medium">Status</th>
               <th className="px-4 font-medium">Joined</th>
@@ -159,14 +132,18 @@ function FacultyReports() {
                   <p className="font-medium">{[faculty.first_name, faculty.last_name].filter(Boolean).join(" ") || faculty.username}</p>
                   <p className="text-sm text-ink-secondary">{faculty.email}</p>
                 </td>
-                <td className="px-3 text-sm">{faculty.username}</td>
+                <td className="px-3 text-sm">{faculty.employee_id || "—"}</td>
+                <td className="px-3 text-sm">{faculty.department_name || "—"}{faculty.designation ? <span className="block text-ink-secondary">{faculty.designation}</span> : null}</td>
+                <td className="px-3 text-sm">{faculty.subjects?.length ? faculty.subjects.join(", ") : "—"}</td>
+                <td className="px-3 text-right text-sm">{faculty.classes_per_week ?? 0}</td>
+                <td className="px-3 text-right text-sm">{faculty.hours_per_week ?? 0}</td>
                 <td className="px-3 text-sm">{faculty.department_heads.length ? faculty.department_heads.join(", ") : "—"}</td>
                 <td className="px-3 text-sm">{faculty.status}</td>
                 <td className="px-4 text-sm">{new Date(faculty.date_joined).toLocaleDateString()}</td>
               </tr>
             ))}
-            {!loading && report?.results.length === 0 && <tr><td colSpan={5} className="px-4 py-12 text-center text-ink-secondary">No faculty match these filters.</td></tr>}
-            {loading && <tr><td colSpan={5} className="px-4 py-12 text-center text-ink-secondary">Loading report…</td></tr>}
+            {!loading && report?.results.length === 0 && <tr><td colSpan={9} className="px-4 py-12 text-center text-ink-secondary">No faculty match these filters.</td></tr>}
+            {loading && <tr><td colSpan={9} className="px-4 py-12 text-center text-ink-secondary">Loading report…</td></tr>}
           </tbody>
         </table>
         <div className="print:hidden flex items-center justify-between border-t border-line px-4 py-3 text-sm">

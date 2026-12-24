@@ -164,14 +164,20 @@ function Overview() {
           ["Active notices", "active_notices"],
         ].map(([label, key]) => {
           const value = dashboard?.stats[key];
+          const empty = value === null || value === undefined;
+          const detail = dashboard?.stats.todays_attendance_detail;
           return (
             <article key={key} className="rounded-xl border border-line bg-surface p-4">
               <h2 className="text-sm font-medium text-ink-secondary">{label}</h2>
               <p className="mt-2 text-2xl font-semibold">
-                {value === null || value === undefined ? "—" : value}
+                {empty ? "—" : key === "todays_attendance" ? `${value}%` : value}
               </p>
-              {(value === null || value === undefined) && (
-                <p className="mt-1 text-xs text-ink-muted">Module data not available</p>
+              {key === "todays_attendance" && dashboard && (
+                <p className="mt-1 text-xs text-ink-muted">
+                  {detail.total
+                    ? `${detail.present} present · ${detail.late} late · ${detail.absent} absent`
+                    : "No attendance marked today"}
+                </p>
               )}
             </article>
           );
@@ -205,21 +211,51 @@ function Overview() {
             </ResponsiveContainer>
           ) : <ChartEmpty loading={!dashboard} />}
         </ChartCard>
-        <ChartCard title="Faculty distribution">
-          <ChartEmpty loading={!dashboard} unavailable />
+        <ChartCard title="Faculty distribution by department">
+          {dashboard?.faculty_distribution.length ? (
+            <BarsChart data={dashboard.faculty_distribution} xKey="department" bars={[["faculty", "Faculty", "#1f5c4b"]]} integers />
+          ) : <ChartEmpty loading={!dashboard} />}
         </ChartCard>
-        <ChartCard title="Attendance, assignments, and event participation">
-          <ChartEmpty loading={!dashboard} unavailable />
+        <ChartCard title="Attendance trend">
+          {dashboard?.attendance_trends.length ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={dashboard.attendance_trends} margin={{ top: 8, right: 12, left: -20, bottom: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
+                <Tooltip formatter={(value) => `${value}%`} />
+                <Line type="monotone" dataKey="percentage" name="Attendance" stroke="#1f5c4b" strokeWidth={2} />
+              </LineChart>
+            </ResponsiveContainer>
+          ) : <ChartEmpty loading={!dashboard} />}
+        </ChartCard>
+        <ChartCard title="Attendance by department">
+          {dashboard?.department_attendance.length ? (
+            <BarsChart data={dashboard.department_attendance} xKey="department" bars={[["percentage", "Attendance %", "#1f5c4b"]]} percent />
+          ) : <ChartEmpty loading={!dashboard} />}
+        </ChartCard>
+        <ChartCard title="Assignment status">
+          {dashboard?.assignment_status.some((row) => row.count) ? (
+            <BarsChart data={dashboard.assignment_status} xKey="status" bars={[["count", "Submissions", "#1f5c4b"]]} integers />
+          ) : <ChartEmpty loading={!dashboard} />}
+        </ChartCard>
+        <ChartCard title="Event participation">
+          {dashboard?.event_participation.length ? (
+            <BarsChart
+              data={dashboard.event_participation} xKey="event" integers
+              bars={[["registered", "Registered", "#1f5c4b"], ["attended", "Attended", "#c58a1a"]]}
+            />
+          ) : <ChartEmpty loading={!dashboard} />}
         </ChartCard>
       </section>
 
       {dashboard?.recent_activities.length > 0 && (
         <section className="mt-4 rounded-xl border border-line bg-surface p-4">
-          <h2 className="font-semibold">Recent student registrations</h2>
+          <h2 className="font-semibold">Recent activity</h2>
           <ul className="mt-2 divide-y divide-line">
             {dashboard.recent_activities.map((activity) => (
               <li key={activity.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
-                <span className="font-medium">{activity.student} <span className="font-normal text-ink-secondary">· {activity.enrollment_number} · {activity.department}</span></span>
+                <span className="font-medium">{activity.title} <span className="font-normal text-ink-secondary">· {activity.detail}</span></span>
                 <time className="text-ink-muted">{formatDistanceToNow(new Date(activity.created_at), { addSuffix: true })}</time>
               </li>
             ))}
@@ -369,10 +405,24 @@ function ChartCard({ title, children }) {
   );
 }
 
-function ChartEmpty({ loading, unavailable = false }) {
+function BarsChart({ data, xKey, bars, integers = false, percent = false }) {
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <BarChart data={data} margin={{ top: 8, right: 12, left: -20, bottom: 4 }}>
+        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+        <XAxis dataKey={xKey} tick={{ fontSize: 12 }} />
+        <YAxis allowDecimals={!integers} domain={percent ? [0, 100] : undefined} tick={{ fontSize: 12 }} />
+        <Tooltip formatter={percent ? (value) => `${value}%` : undefined} />
+        {bars.map(([key, name, fill]) => <Bar key={key} dataKey={key} name={name} fill={fill} radius={[4, 4, 0, 0]} />)}
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+function ChartEmpty({ loading }) {
   return (
     <div className="flex h-full items-center justify-center rounded-lg bg-background px-5 text-center text-sm text-ink-secondary">
-      {loading ? "Loading chart…" : unavailable ? "The required module data is not available yet." : "No data for these filters."}
+      {loading ? "Loading chart…" : "No data for these filters."}
     </div>
   );
 }

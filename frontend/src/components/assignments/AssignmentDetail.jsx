@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import api from '../../services/api';
-import { AlertCircle, Download, Edit2, Trash2, ArrowLeft, Users, FileText, Clock } from 'lucide-react';
+import { AlertCircle, Download, Edit2, Trash2, ArrowLeft, Users, FileText } from 'lucide-react';
 import toast from 'react-hot-toast';
+import useBasePath from '../../hooks/useBasePath';
 
 export default function AssignmentDetail() {
+  const base = useBasePath();
   const navigate = useNavigate();
   const { id } = useParams();
   const [assignment, setAssignment] = useState(null);
@@ -13,8 +15,7 @@ export default function AssignmentDetail() {
   const [submitting, setSubmitting] = useState(false);
   const [userRole, setUserRole] = useState(null);
   const [studentSubmission, setStudentSubmission] = useState(null);
-  const [loadingSubmission, setLoadingSubmission] = useState(false);
-
+  
   const getUserRole = async () => {
     try {
       const response = await api.get('/auth/user-role/');
@@ -44,6 +45,7 @@ export default function AssignmentDetail() {
       getUserRole();
     }, 0);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const loadStudentSubmission = async () => {
@@ -53,10 +55,8 @@ export default function AssignmentDetail() {
       if (mySubmission) {
         setStudentSubmission(mySubmission);
       }
-    } catch (err) {
+    } catch {
       console.error('Failed to load student submission');
-    } finally {
-      setLoadingSubmission(false);
     }
   };
 
@@ -68,6 +68,7 @@ export default function AssignmentDetail() {
       }
     }, 0);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userRole, id]);
 
   const handlePublish = async () => {
@@ -105,7 +106,7 @@ export default function AssignmentDetail() {
       setSubmitting(true);
       await api.delete(`/assignments/assignments/${id}/`);
       toast.success('Assignment deleted successfully');
-      navigate('/faculty/assignments');
+      navigate(`${base}/assignments`);
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Failed to delete assignment');
     } finally {
@@ -126,7 +127,7 @@ export default function AssignmentDetail() {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-    } catch (err) {
+    } catch {
       toast.error('Failed to download attachment');
     }
   };
@@ -144,7 +145,7 @@ export default function AssignmentDetail() {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-    } catch (err) {
+    } catch {
       toast.error('Failed to download submission');
     }
   };
@@ -252,13 +253,15 @@ export default function AssignmentDetail() {
 
             {isFacultyOrAdmin && (
               <div className="flex gap-2 ml-auto">
-                <Link
-                  to={`/faculty/assignments/${id}/edit`}
-                  className="p-2 hover:bg-surface-secondary rounded-lg transition"
-                  title="Edit"
-                >
-                  <Edit2 size={18} className="text-primary" />
-                </Link>
+                {userRole === 'FACULTY' && (
+                  <Link
+                    to={`${base}/assignments/${id}/edit`}
+                    className="p-2 hover:bg-surface-secondary rounded-lg transition"
+                    title="Edit"
+                  >
+                    <Edit2 size={18} className="text-primary" />
+                  </Link>
+                )}
                 {!assignment.is_published ? (
                   <button
                     onClick={handlePublish}
@@ -354,7 +357,7 @@ export default function AssignmentDetail() {
                 Submissions
               </h2>
               <Link
-                to={`/faculty/assignments/${id}/submissions`}
+                to={`${base}/assignments/${id}/submissions`}
                 className="text-primary hover:text-primary-dark font-medium text-sm"
               >
                 View All →
@@ -427,7 +430,14 @@ export default function AssignmentDetail() {
                   <div className="border-t border-line pt-4 space-y-3">
                     <h3 className="font-semibold text-ink">Evaluation Results</h3>
                     
-                    {/* Marks */}
+                    {/* Marks: the API withholds them until faculty publish the result */}
+                    {studentSubmission.marks_obtained === null || studentSubmission.marks_obtained === undefined ? (
+                      <div className="bg-warning/10 rounded-lg p-3">
+                        <p className="text-sm text-warning">
+                          Your work has been evaluated. The result has not been published yet.
+                        </p>
+                      </div>
+                    ) : (
                     <div className="bg-success/10 rounded-lg p-3">
                       <p className="text-xs text-success font-semibold uppercase">Marks Obtained</p>
                       <p className="text-2xl font-bold text-success">
@@ -439,6 +449,7 @@ export default function AssignmentDetail() {
                         }
                       </p>
                     </div>
+                    )}
 
                     {/* Feedback */}
                     {studentSubmission.feedback_visible && studentSubmission.feedback && (
@@ -450,7 +461,7 @@ export default function AssignmentDetail() {
                       </div>
                     )}
                     
-                    {!studentSubmission.feedback_visible && (
+                    {!studentSubmission.feedback_visible && studentSubmission.marks_obtained != null && (
                       <div className="bg-warning/10 rounded-lg p-3">
                         <p className="text-sm text-warning">
                           Feedback is not visible yet. Your instructor will share it soon.

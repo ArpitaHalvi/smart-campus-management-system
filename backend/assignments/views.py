@@ -1,5 +1,6 @@
 from rest_framework import viewsets, status, generics
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -86,22 +87,29 @@ class AssignmentViewSet(viewsets.ModelViewSet):
             return AssignmentDetailSerializer
         return AssignmentSerializer
 
+    def create(self, request, *args, **kwargs):
+        # Refuse the wrong role before looking at the payload, so a student or
+        # admin gets 403 rather than a list of validation errors.
+        if request.user.role != User.Role.FACULTY:
+            raise PermissionDenied('Only faculty can create assignments.')
+        return super().create(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         """Set created_by to current user (must be faculty)."""
         if self.request.user.role != User.Role.FACULTY:
-            raise PermissionError('Only faculty can create assignments.')
+            raise PermissionDenied('Only faculty can create assignments.')
         serializer.save(created_by=self.request.user)
 
     def perform_update(self, serializer):
         """Only assignment creator can update."""
         if serializer.instance.created_by != self.request.user:
-            raise PermissionError('Only the creator can update this assignment.')
+            raise PermissionDenied('Only the creator can update this assignment.')
         serializer.save()
 
     def perform_destroy(self, instance):
         """Only assignment creator can delete (soft delete via archive)."""
         if instance.created_by != self.request.user and self.request.user.role != User.Role.ADMIN:
-            raise PermissionError('Only the creator can delete this assignment.')
+            raise PermissionDenied('Only the creator can delete this assignment.')
         instance.is_archived = True
         instance.save()
 
@@ -160,9 +168,27 @@ class AssignmentViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_403_FORBIDDEN
             )
         
-        submissions = assignment.submissions.select_related('student__user').order_by('-submitted_at')
-        serializer = SubmissionListForFacultySerializer(submissions, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        submissions = list(assignment.submissions.select_related('student__user').order_by('-submitted_at'))
+        data = SubmissionListForFacultySerializer(submissions, many=True).data
+
+        # M3-23: list every student in the class, including those who have not
+        # handed anything in yet (they have no submission row, so no id).
+        handed_in = {sub.student_id for sub in submissions}
+        for student in assignment.class_students().select_related('user').order_by('enrollment_number'):
+            if student.id in handed_in:
+                continue
+            data.append({
+                'id': None,
+                'student': student.id,
+                'student_name': student.user.get_full_name() or student.user.username,
+                'enrollment_number': student.enrollment_number,
+                'submitted_at': None,
+                'status': 'pending',
+                'marks_obtained': None,
+                'max_marks': assignment.max_marks,
+                'is_late': False,
+            })
+        return Response(data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], permission_classes=[IsAuthenticated])
     def submission_stats(self, request, pk=None):
@@ -175,21 +201,15 @@ class AssignmentViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_403_FORBIDDEN
             )
         
-        submissions = assignment.submissions.all()
-        stats = {
-            'total': submissions.count(),
-            'submitted': submissions.filter(status__in=['submitted', 'late', 'evaluated']).count(),
-            'pending': submissions.filter(status='pending').count(),
-            'late': submissions.filter(status='late').count(),
-            'evaluated': submissions.filter(status='evaluated').count(),
-            'average_marks': None,
-        }
-        
-        evaluated = submissions.filter(status='evaluated', marks_obtained__isnull=False)
+        if request.user.role == User.Role.STUDENT:
+            return Response({'detail': 'Students cannot view class-wide statistics.'},
+                            status=status.HTTP_403_FORBIDDEN)
+
+        stats = assignment.submission_counts()
+        stats['average_marks'] = None
+        evaluated = assignment.submissions.filter(status='evaluated', marks_obtained__isnull=False)
         if evaluated.exists():
-            avg = sum(sub.marks_obtained for sub in evaluated) / evaluated.count()
-            stats['average_marks'] = round(avg, 2)
-        
+            stats['average_marks'] = round(sum(sub.marks_obtained for sub in evaluated) / evaluated.count(), 2)
         return Response(stats, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], permission_classes=[IsAuthenticated])
@@ -329,6 +349,52 @@ class SubmissionViewSet(viewsets.ModelViewSet):
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    def partial_update(self, request, *args, **kwargs):
+        """
+        PATCH /submissions/<id>/ means different things per role:
+        a student replaces the file of their own submission (same rules as a
+        resubmission); only the assignment's creator may grade through it.
+        Nobody else can change a submission, and a student can never touch marks.
+        """
+        submission = self.get_object()
+        user = request.user
+
+        if user.role == User.Role.STUDENT:
+            assignment = submission.assignment
+            if not assignment.is_published:
+                return Response({'detail': 'This assignment has not been published yet.'},
+                                status=status.HTTP_403_FORBIDDEN)
+            if submission.status != 'pending' and not assignment.allow_resubmission:
+                return Response(
+                    {'detail': 'You have already submitted this assignment. Resubmission is not allowed.'},
+                    status=status.HTTP_403_FORBIDDEN)
+            upload = request.FILES.get('submission_file')
+            if upload is None:
+                return Response({'submission_file': ['A file is required.']},
+                                status=status.HTTP_400_BAD_REQUEST)
+            # Reuse the file checks (type, size); allow_edit skips the "before deadline"
+            # rule because a late resubmission is accepted and flagged late, like a POST.
+            serializer = AssignmentSubmissionSerializer(
+                submission, data={'submission_file': upload}, partial=True,
+                context={'request': request, 'allow_edit': True})
+            serializer.is_valid(raise_exception=True)
+            now = timezone.now()
+            submission.submission_file = serializer.validated_data['submission_file']
+            submission.submitted_at = now
+            submission.revised_at = now
+            # A new file invalidates any earlier grade
+            submission.marks_obtained = None
+            submission.feedback_visible = False
+            submission.status = 'submitted' if now <= assignment.deadline else 'late'
+            submission.save()
+            return Response(AssignmentSubmissionSerializer(submission).data, status=status.HTTP_200_OK)
+
+        if user.role == User.Role.FACULTY and submission.assignment.created_by == user:
+            return self.evaluate(request, pk=submission.pk)
+
+        return Response({'detail': 'You do not have permission to modify this submission.'},
+                        status=status.HTTP_403_FORBIDDEN)
 
     @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
     def evaluate(self, request, pk=None):

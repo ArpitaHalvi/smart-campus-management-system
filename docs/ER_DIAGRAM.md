@@ -10,6 +10,12 @@ Renders on GitHub and in VS Code (Markdown Preview Mermaid Support extension).
 
 ## 1. Status at a glance
 
+> Newer than this table: the faculty, subjects, attendance, timetable, assignments, notices, events,
+> dashboard and reports apps are now implemented. See [API.md](API.md) for the endpoints. The
+> sketches below predate that work; `Assignment` now links to `subjects.Subject` and `Notice` targets
+> its readers through a separate `NoticeAudience` table (type ALL, DEPARTMENT, SEMESTER, SECTION,
+> STUDENT or FACULTY).
+
 | App | Models | Status |
 |---|---|---|
 | `accounts` | `User` | Built |

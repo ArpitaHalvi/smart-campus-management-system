@@ -10,6 +10,9 @@ import ResetPassword from "./pages/ResetPassword";
 import AdminLayout from "./components/admin/AdminLayout";
 import Overview from "./pages/admin/Overview";
 import StudentReports from "./pages/admin/StudentReports";
+import AttendanceReports from "./pages/admin/AttendanceReports";
+import AssignmentReports from "./pages/admin/AssignmentReports";
+import EventReports from "./pages/admin/EventReports";
 import FacultyReports from "./pages/admin/FacultyReports";
 import ReportsHome from "./pages/admin/ReportsHome";
 import Users from "./pages/admin/Users";
@@ -99,6 +102,9 @@ function App() {
             <Route path="reports" element={<ReportsHome />} />
             <Route path="reports/students" element={<StudentReports />} />
             <Route path="reports/faculty" element={<FacultyReports />} />
+            <Route path="reports/attendance" element={<AttendanceReports />} />
+            <Route path="reports/assignments" element={<AssignmentReports />} />
+            <Route path="reports/events" element={<EventReports />} />
             <Route path="users" element={<Users />} />
             <Route path="users/new" element={<AddUser />} />
             <Route path="students" element={<StudentsList />} />
@@ -128,6 +134,19 @@ function App() {
               <Route path="courses" element={<CoursesTab />} />
               <Route path="sections" element={<SectionsTab />} />
             </Route>
+            {/* Assignments, notices and events: admins can oversee all of them */}
+            <Route path="assignments" element={<AssignmentsList />} />
+            <Route path="assignments/:id" element={<AssignmentDetail />} />
+            <Route path="assignments/:id/submissions" element={<SubmissionsList />} />
+            <Route path="notices" element={<NoticesList />} />
+            <Route path="notices/new" element={<NoticeForm />} />
+            <Route path="notices/:id" element={<NoticeDetail />} />
+            <Route path="notices/:id/edit" element={<NoticeForm />} />
+            <Route path="events" element={<EventsList />} />
+            <Route path="events/new" element={<EventForm />} />
+            <Route path="events/:id" element={<EventDetail />} />
+            <Route path="events/:id/edit" element={<EventForm />} />
+            <Route path="events/:id/registrations" element={<EventRegistrations />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
           <Route
@@ -144,6 +163,8 @@ function App() {
             <Route path="students/import" element={<ImportStudents />} />
             <Route path="students/:id" element={<StudentProfile />} />
             <Route path="departments" element={<DepartmentsList />} />
+            <Route path="subjects" element={<SubjectList />} />
+            <Route path="subjects/:id" element={<SubjectProfile />} />
             <Route path="attendance" element={<AttendanceSessionList />} />
             <Route path="attendance/mark" element={<AttendanceMarkingInterface />} />
             <Route path="attendance/low" element={<LowAttendance />} />

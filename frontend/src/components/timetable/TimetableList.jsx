@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
@@ -51,8 +51,7 @@ function TimetableList() {
   // Data state
   const [entries, setEntries] = useState(null);
   const [options, setOptions] = useState({ sections: [], faculties: [] });
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [settled, setSettled] = useState({ key: null, failed: false });
   const [viewMode, setViewMode] = useState("grid"); // "grid" or "list"
 
   const isAdmin = user?.role === "ADMIN";
@@ -82,11 +81,11 @@ function TimetableList() {
   }, [isAdmin]);
 
   // Load timetable entries
+  const requestKey = JSON.stringify([dayFilter, sectionFilter, facultyFilter, isAdmin]);
+  const loading = settled.key !== requestKey;
+  const failed = !loading && settled.failed;
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setFailed(false);
-
     const params = {};
     if (dayFilter) params.day = dayFilter;
     if (isAdmin) {
@@ -100,19 +99,18 @@ function TimetableList() {
         if (cancelled) return;
         const data = Array.isArray(res.data) ? res.data : (res.data.results || res.data);
         setEntries(Array.isArray(data) ? data : []);
-        setLoading(false);
+        setSettled({ key: requestKey, failed: false });
       })
-      .catch((err) => {
+      .catch(() => {
         if (!cancelled) {
-          setFailed(true);
-          setLoading(false);
+          setSettled({ key: requestKey, failed: true });
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [dayFilter, sectionFilter, facultyFilter, isAdmin]);
+  }, [dayFilter, sectionFilter, facultyFilter, isAdmin, requestKey]);
 
   // Handle delete
   const handleDelete = async (id) => {
@@ -122,13 +120,12 @@ function TimetableList() {
       await api.delete(`/timetable/${id}/`);
       toast.success("Timetable entry deleted");
       setEntries((prev) => prev.filter((e) => e.id !== id));
-    } catch (err) {
+    } catch {
       toast.error("Couldn't delete timetable entry");
     }
   };
 
-  const activeFilters = [dayFilter, sectionFilter, facultyFilter].filter(Boolean).length;
-
+  
   // Determine page title based on role
   let pageTitle = "Timetable";
   let pageDescription = "Manage class schedules";

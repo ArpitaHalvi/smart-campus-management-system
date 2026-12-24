@@ -5,6 +5,14 @@ from datetime import timedelta
 from .models import Assignment, AssignmentSubmission
 
 
+def _hide_unpublished_result(data, submission):
+    """Students see marks and feedback only once faculty have published the result."""
+    if not submission.feedback_visible:
+        data['marks_obtained'] = None
+        data['feedback'] = ''
+    return data
+
+
 class AssignmentSerializer(serializers.ModelSerializer):
     """Serializer for Assignment listing and creation by faculty."""
 
@@ -20,6 +28,7 @@ class AssignmentSerializer(serializers.ModelSerializer):
         source='section.name',
         read_only=True
     )
+    subject_label = serializers.SerializerMethodField()
     submission_count = serializers.SerializerMethodField()
     is_open = serializers.BooleanField(read_only=True)
 
@@ -27,15 +36,29 @@ class AssignmentSerializer(serializers.ModelSerializer):
         model = Assignment
         fields = [
             'id', 'title', 'description', 'semester', 'semester_label',
-            'section', 'section_name', 'subject_name', 'deadline',
+            'section', 'section_name', 'subject', 'subject_label', 'subject_name', 'deadline',
             'max_marks', 'attachment', 'is_published', 'is_archived',
             'allow_resubmission', 'created_by', 'created_by_name',
             'submission_count', 'is_open', 'created_at', 'updated_at'
         ]
         read_only_fields = [
             'id', 'created_by', 'created_by_name', 'semester_label',
-            'section_name', 'submission_count', 'created_at', 'updated_at'
+            'section_name', 'subject_label', 'subject_name', 'submission_count', 'created_at', 'updated_at'
         ]
+
+    def get_subject_label(self, obj):
+        if obj.subject_id:
+            return f'{obj.subject.code} - {obj.subject.name}'
+        return obj.subject_name or None
+
+    def validate_attachment(self, value):
+        """Instructions may be PDF or Word documents up to 10 MB."""
+        if value:
+            if value.size > 10 * 1024 * 1024:
+                raise serializers.ValidationError('File size must not exceed 10MB.')
+            if not value.name.lower().endswith(('.pdf', '.doc', '.docx')):
+                raise serializers.ValidationError('File type not allowed. Allowed types: .pdf, .doc, .docx')
+        return value
 
     def get_submission_count(self, obj):
         """Count total submissions for this assignment."""
@@ -58,18 +81,29 @@ class AssignmentSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        """Cross-field validation."""
-        # Ensure semester and section are related
-        semester = attrs.get('semester')
-        section = attrs.get('section')
-        
-        if semester and section:
-            # Section must be in the same academic year as semester
-            if section.semester and section.semester != semester:
-                raise serializers.ValidationError({
-                    'section': 'Section must belong to the selected semester.'
-                })
-        
+        """Cross-field validation: the class, and the subject taught to it."""
+        instance = self.instance
+        semester = attrs.get('semester', instance.semester if instance else None)
+        section = attrs.get('section', instance.section if instance else None)
+        if semester and section and section.semester and section.semester != semester:
+            raise serializers.ValidationError({'section': 'Section must belong to the selected semester.'})
+
+        subject = attrs.get('subject')
+        if instance is None and subject is None:
+            raise serializers.ValidationError({'subject': 'Choose the subject this assignment is for.'})
+        if subject is not None:
+            if not subject.is_active:
+                raise serializers.ValidationError({'subject': 'This subject is no longer active.'})
+            if section and subject.section_id != section.id:
+                raise serializers.ValidationError({'subject': 'This subject is not taught to the selected section.'})
+            if semester and subject.semester_id != semester.id:
+                raise serializers.ValidationError({'subject': 'This subject is not in the selected semester.'})
+            request = self.context.get('request')
+            if request is not None and request.user.role == 'FACULTY':
+                from subjects.models import SubjectAllocation
+                if not SubjectAllocation.objects.filter(subject=subject, faculty__user=request.user).exists():
+                    raise serializers.ValidationError({'subject': 'You are not allocated to teach this subject.'})
+            attrs['subject_name'] = subject.name
         return attrs
 
 
@@ -83,14 +117,7 @@ class AssignmentDetailSerializer(AssignmentSerializer):
 
     def get_submission_stats(self, obj):
         """Get submission statistics."""
-        submissions = obj.submissions.all()
-        return {
-            'total': submissions.count(),
-            'submitted': submissions.filter(status__in=['submitted', 'late', 'evaluated']).count(),
-            'pending': submissions.filter(status='pending').count(),
-            'late': submissions.filter(status='late').count(),
-            'evaluated': submissions.filter(status='evaluated').count(),
-        }
+        return obj.submission_counts()
 
 
 class AssignmentSubmissionSerializer(serializers.ModelSerializer):
@@ -127,6 +154,13 @@ class AssignmentSubmissionSerializer(serializers.ModelSerializer):
     def get_is_late(self, obj):
         """Check if submission is late."""
         return obj.status == 'late'
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if request is not None and getattr(request.user, 'role', None) == 'STUDENT':
+            _hide_unpublished_result(data, instance)
+        return data
 
     def validate_submission_file(self, value):
         """Validate file type and size."""
@@ -190,6 +224,9 @@ class StudentSubmissionListSerializer(serializers.ModelSerializer):
     def get_is_late(self, obj):
         """Check if submission is late."""
         return obj.status == 'late'
+
+    def to_representation(self, instance):
+        return _hide_unpublished_result(super().to_representation(instance), instance)
 
 
 class SubmissionListForFacultySerializer(serializers.ModelSerializer):

@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../../services/api';
 import { AlertCircle, Eye, FileText, CheckCircle, Clock, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
+import useBasePath from '../../hooks/useBasePath';
 
 export default function SubmissionsList() {
+  const base = useBasePath();
   const { id } = useParams();
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -31,6 +33,7 @@ export default function SubmissionsList() {
       fetchSubmissions();
     }, 0);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const handleRefresh = () => {
@@ -39,6 +42,7 @@ export default function SubmissionsList() {
   };
 
   const formatDate = (dateString) => {
+    if (!dateString) return '—';
     return new Date(dateString).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
@@ -79,7 +83,10 @@ export default function SubmissionsList() {
             Refresh
           </button>
           <div className="text-sm text-ink-secondary">
-            Total: <span className="font-semibold text-ink">{submissions.length}</span>
+            Submitted:{' '}
+            <span className="font-semibold text-ink">
+              {submissions.filter((submission) => submission.id !== null).length} of {submissions.length}
+            </span>
           </div>
         </div>
       </div>
@@ -87,8 +94,8 @@ export default function SubmissionsList() {
       {submissions.length === 0 ? (
         <div className="bg-background border border-line rounded-lg p-12 text-center">
           <FileText className="mx-auto mb-4 text-ink-muted" size={48} />
-          <h3 className="text-lg font-semibold text-ink mb-2">No Submissions Yet</h3>
-          <p className="text-ink-secondary">Submissions will appear here once students submit their assignments.</p>
+          <h3 className="text-lg font-semibold text-ink mb-2">No students in this class</h3>
+          <p className="text-ink-secondary">Students enrolled in the section will be listed here, with their submission status.</p>
         </div>
       ) : (
         <div className="bg-surface rounded-lg border border-line overflow-hidden">
@@ -114,12 +121,12 @@ export default function SubmissionsList() {
             </thead>
             <tbody className="divide-y divide-line">
               {submissions.map((submission) => (
-                <tr key={submission.id} className="hover:bg-background transition">
+                <tr key={submission.id ?? `student-${submission.student}`} className="hover:bg-background transition">
                   <td className="px-6 py-4">
                     <div className="text-sm font-medium text-ink">
                       {submission.student_name || 'Anonymous'}
                     </div>
-                    <div className="text-xs text-ink-muted">{submission.student_email}</div>
+                    <div className="text-xs text-ink-muted">{submission.enrollment_number || submission.student_email}</div>
                   </td>
                   <td className="px-6 py-4 text-sm text-ink-secondary">
                     {formatDate(submission.submitted_at)}
@@ -129,6 +136,11 @@ export default function SubmissionsList() {
                       <div className="inline-flex items-center gap-1 px-2 py-1 bg-success/15 text-success text-xs font-semibold rounded-full">
                         <CheckCircle size={14} />
                         Evaluated
+                      </div>
+                    ) : submission.id === null ? (
+                      <div className="inline-flex items-center gap-1 px-2 py-1 bg-danger/10 text-danger text-xs font-semibold rounded-full">
+                        <Clock size={14} />
+                        Not submitted
                       </div>
                     ) : (
                       <div className="inline-flex items-center gap-1 px-2 py-1 bg-warning/15 text-warning text-xs font-semibold rounded-full">
@@ -147,9 +159,13 @@ export default function SubmissionsList() {
                     )}
                   </td>
                   <td className="px-6 py-4 text-center">
-                    {submission.status !== 'evaluated' ? (
+                    {submission.id === null ? (
+                      <span className="text-sm text-ink-muted">Waiting for submission</span>
+                    ) : base !== '/faculty' ? (
+                      <span className="text-sm text-ink-muted">View only</span>
+                    ) : submission.status !== 'evaluated' ? (
                       <Link
-                        to={`/faculty/assignments/${id}/submissions/${submission.id}/evaluate`}
+                        to={`${base}/assignments/${id}/submissions/${submission.id}/evaluate`}
                         className="inline-flex items-center gap-1 px-3 py-1 text-primary hover:text-primary-dark font-medium text-sm"
                       >
                         <Eye size={16} />
@@ -157,7 +173,7 @@ export default function SubmissionsList() {
                       </Link>
                     ) : (
                       <Link
-                        to={`/faculty/assignments/${id}/submissions/${submission.id}/evaluate`}
+                        to={`${base}/assignments/${id}/submissions/${submission.id}/evaluate`}
                         className="inline-flex items-center gap-1 px-3 py-1 text-success hover:text-success font-medium text-sm"
                       >
                         <Eye size={16} />

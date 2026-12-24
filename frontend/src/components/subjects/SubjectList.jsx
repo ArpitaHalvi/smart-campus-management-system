@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Loader2, Search, Plus } from "lucide-react";
-import toast from "react-hot-toast";
 import api from "../../services/api";
 import { useSearchInput } from "../../hooks/useSearchInput";
+import { useAuth } from "../../context/AuthContext";
 import PageHeader from "../admin/PageHeader";
 import Button from "../ui/Button";
 import Select from "../ui/Select";
@@ -13,6 +13,8 @@ const PAGE_SIZE = 10;
 
 function SubjectList() {
   const base = useSubjectBase();
+  const { user } = useAuth();
+  const isAdmin = user.role === "ADMIN";
   const [params, setParams] = useSearchParams();
   const department = params.get("department") ?? "";
   const semester = params.get("semester") ?? "";
@@ -114,9 +116,11 @@ function SubjectList() {
         title="Subjects"
         description="Manage all subjects across departments and semesters."
         actions={
-          <Button to={`${base}/new`}>
-            <Plus size={16} aria-hidden="true" /> Add subject
-          </Button>
+          isAdmin && (
+            <Button to={`${base}/new`}>
+              <Plus size={16} aria-hidden="true" /> Add subject
+            </Button>
+          )
         }
       />
 

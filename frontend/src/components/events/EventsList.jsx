@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../services/api';
 import { AlertCircle, Plus, Calendar, MapPin, Users, ChevronRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
+import useBasePath from '../../hooks/useBasePath';
 
 export default function EventsList() {
+  const base = useBasePath();
   const { user } = useAuth();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -19,7 +21,7 @@ export default function EventsList() {
     try {
       const response = await api.get('/auth/user-role/');
       setUserRole(response.data.role);
-    } catch (err) {
+    } catch {
       console.error('Failed to get user role');
     }
   };
@@ -56,6 +58,7 @@ export default function EventsList() {
       }
     }, 500);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, filter]);
 
   useEffect(() => {
@@ -65,6 +68,7 @@ export default function EventsList() {
       fetchEvents();
     }, 0);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -76,6 +80,7 @@ export default function EventsList() {
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const formatDate = (dateString) => {
@@ -116,7 +121,7 @@ export default function EventsList() {
         <h1 className="text-3xl font-bold text-ink">Events</h1>
         {(userRole === 'FACULTY' || userRole === 'ADMIN') && (
           <Link
-            to="/faculty/events/new"
+            to={`${base}/events/new`}
             className="bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg font-medium transition flex items-center gap-2"
           >
             <Plus size={18} />
@@ -165,7 +170,7 @@ export default function EventsList() {
                 to={
                   user?.role === 'STUDENT'
                     ? `/student/events/${event.id}`
-                    : `/faculty/events/${event.id}`
+                    : `${base}/events/${event.id}`
                 }
                 className="bg-surface rounded-lg border border-line hover:shadow-md transition p-6"
               >

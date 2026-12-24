@@ -3,8 +3,10 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import api from '../../services/api';
 import { AlertCircle, Edit2, Trash2, ArrowLeft, Pin, PinOff, Calendar } from 'lucide-react';
 import toast from 'react-hot-toast';
+import useBasePath from '../../hooks/useBasePath';
 
 export default function NoticeDetail() {
+  const base = useBasePath();
   const navigate = useNavigate();
   const { id } = useParams();
   const [notice, setNotice] = useState(null);
@@ -18,7 +20,7 @@ export default function NoticeDetail() {
       const response = await api.get('/auth/user-role/');
       setUserRole(response.data.role);
     } catch (err) {
-      console.error('Failed to get user role');
+      console.error('Failed to get user role', err);
     }
   };
 
@@ -42,6 +44,7 @@ export default function NoticeDetail() {
       getUserRole();
     }, 0);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const handlePublish = async () => {
@@ -97,7 +100,7 @@ export default function NoticeDetail() {
       setSubmitting(true);
       await api.delete(`/notices/notices/${id}/`);
       toast.success('Notice deleted successfully');
-      navigate('/faculty/notices');
+      navigate(`${base}/notices`);
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Failed to delete notice');
     } finally {
@@ -164,7 +167,7 @@ export default function NoticeDetail() {
           {isFacultyOrAdmin && (
             <div className="flex gap-2 ml-auto">
               <Link
-                to={`/faculty/notices/${id}/edit`}
+                to={`${base}/notices/${id}/edit`}
                 className="p-2 hover:bg-surface-secondary rounded-lg transition"
                 title="Edit"
               >

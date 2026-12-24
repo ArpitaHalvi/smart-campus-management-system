@@ -1,5 +1,6 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -132,20 +133,20 @@ class NoticeViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         """Validate user role before creating."""
         if self.request.user.role not in [User.Role.ADMIN, User.Role.FACULTY]:
-            raise PermissionError('Only admin and faculty can create notices.')
+            raise PermissionDenied('Only admin and faculty can create notices.')
         serializer.save()
 
     def perform_update(self, serializer):
         """Only creator or admin can update."""
         notice = self.get_object()
         if notice.created_by != self.request.user and self.request.user.role != User.Role.ADMIN:
-            raise PermissionError('Only the creator can update this notice.')
+            raise PermissionDenied('Only the creator can update this notice.')
         serializer.save()
 
     def perform_destroy(self, instance):
         """Only creator or admin can delete (soft delete)."""
         if instance.created_by != self.request.user and self.request.user.role != User.Role.ADMIN:
-            raise PermissionError('Only the creator can delete this notice.')
+            raise PermissionDenied('Only the creator can delete this notice.')
         instance.is_archived = True
         instance.save()
 

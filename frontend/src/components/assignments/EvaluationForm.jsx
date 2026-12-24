@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../../services/api';
 import { AlertCircle, Save, Download, ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
+import useBasePath from '../../hooks/useBasePath';
 
 export default function EvaluationForm() {
+  const base = useBasePath();
   const navigate = useNavigate();
   const { id, submissionId } = useParams();
   const [submission, setSubmission] = useState(null);
@@ -48,6 +50,7 @@ export default function EvaluationForm() {
       loadData();
     }, 0);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, submissionId]);
 
   const handleInputChange = (e) => {
@@ -72,7 +75,7 @@ export default function EvaluationForm() {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-    } catch (err) {
+    } catch {
       toast.error('Failed to download submission');
     }
   };
@@ -94,7 +97,7 @@ export default function EvaluationForm() {
       toast.success('Submission evaluated successfully');
       // Navigate back and trigger data refresh
       setTimeout(() => {
-        navigate(`/faculty/assignments/${id}/submissions`);
+        navigate(`${base}/assignments/${id}/submissions`);
       }, 300);
     } catch (err) {
       const errorMsg = err.response?.data?.detail || 'Failed to evaluate submission';

@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
-import { AlertCircle, ArrowLeft, Users, FileText } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Users } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function EventRegistrations() {
@@ -30,6 +30,7 @@ export default function EventRegistrations() {
       fetchRegistrations();
     }, 0);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const formatDate = (dateString) => {

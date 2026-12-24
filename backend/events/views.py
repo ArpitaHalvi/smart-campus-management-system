@@ -1,5 +1,6 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -47,6 +48,7 @@ class EventViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         """Filter events based on user role."""
         user = self.request.user
+        Event.objects.sync_statuses()
         
         if user.role == User.Role.ADMIN:
             # Admin sees all non-cancelled events
@@ -109,20 +111,20 @@ class EventViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         """Validate user role before creating."""
         if self.request.user.role not in [User.Role.ADMIN, User.Role.FACULTY]:
-            raise PermissionError('Only admin and faculty can create events.')
+            raise PermissionDenied('Only admin and faculty can create events.')
         serializer.save()
 
     def perform_update(self, serializer):
         """Only organizer or admin can update."""
         event = self.get_object()
         if event.organizer != self.request.user and self.request.user.role != User.Role.ADMIN:
-            raise PermissionError('Only the organizer can update this event.')
+            raise PermissionDenied('Only the organizer can update this event.')
         serializer.save()
 
     def perform_destroy(self, instance):
         """Only organizer or admin can delete."""
         if instance.organizer != self.request.user and self.request.user.role != User.Role.ADMIN:
-            raise PermissionError('Only the organizer can delete this event.')
+            raise PermissionDenied('Only the organizer can delete this event.')
         instance.status = 'CANCELLED'
         instance.save()
 
@@ -212,6 +214,28 @@ class EventViewSet(viewsets.ModelViewSet):
         serializer = EventRegistrationListSerializer(registrations, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+    @action(detail=True, methods=['get'], url_path='registrations/export',
+            permission_classes=[IsEventOrganizerOrAdmin])
+    def export_registrations(self, request, pk=None):
+        """Participant list as CSV or PDF (?export_format=pdf) for the organizer or an admin (M3-68)."""
+        from reports.exporting import tabular_response
+
+        event = self.get_object()
+        if event.organizer != request.user and request.user.role != User.Role.ADMIN:
+            return Response({'detail': 'You do not have permission to view registrations.'},
+                            status=status.HTTP_403_FORBIDDEN)
+        registrations = event.registrations.select_related('student__user', 'student__department').order_by('registered_at')
+        status_filter = request.query_params.get('status')
+        if status_filter:
+            registrations = registrations.filter(status=status_filter)
+        rows = [[
+            r.student.enrollment_number, r.student.user.get_full_name() or r.student.user.username,
+            r.student.user.email, r.student.department.name if r.student.department else '',
+            r.registered_at, r.status] for r in registrations]
+        return tabular_response(
+            request, f'event-{event.id}-registrations', f'{event.title} - registrations',
+            ['Student ID', 'Name', 'Email', 'Department', 'Registered at', 'Status'], rows)
+
     @action(detail=True, methods=['get'], permission_classes=[IsAuthenticated])
     def registration_stats(self, request, pk=None):
         """Get registration statistics for an event."""
@@ -292,6 +316,7 @@ class EventRegistrationViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
+        Event.objects.sync_statuses()
         event = get_object_or_404(Event, id=event_id)
         student = request.user.student_profile
         
@@ -309,34 +334,34 @@ class EventRegistrationViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_403_FORBIDDEN
             )
         
+        existing = EventRegistration.objects.filter(
+            event=event,
+            student=student
+        ).first()
+
+        # Say "already registered" before "full", so a duplicate on a full event is explained correctly
+        if existing and existing.status != 'CANCELLED':
+            return Response(
+                {'detail': 'You are already registered for this event.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         # Check if can register
         if not event.can_register:
             return Response(
                 {'detail': 'Event is at full capacity or registration is closed.'},
                 status=status.HTTP_403_FORBIDDEN
             )
-        
-        # Check for duplicate registration
-        existing = EventRegistration.objects.filter(
-            event=event,
-            student=student
-        ).first()
-        
+
         if existing:
-            if existing.status == 'CANCELLED':
-                # Allow re-registration after cancellation
-                existing.status = 'REGISTERED'
-                existing.registered_at = timezone.now()
-                existing.save()
-                event.update_participant_count()
-                serializer = self.get_serializer(existing)
-                return Response(serializer.data, status=status.HTTP_201_CREATED)
-            else:
-                return Response(
-                    {'detail': 'You are already registered for this event.'},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-        
+            # Allow re-registration after cancellation
+            existing.status = 'REGISTERED'
+            existing.registered_at = timezone.now()
+            existing.save()
+            event.update_participant_count()
+            serializer = self.get_serializer(existing)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+
         # Create new registration
         registration = EventRegistration.objects.create(
             event=event,
