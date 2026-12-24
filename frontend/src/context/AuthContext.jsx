@@ -24,6 +24,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(() => {
+    // Ask the server to revoke the refresh token. Best effort: signing out here
+    // never waits on it or fails because of it.
+    const refresh = localStorage.getItem("refresh_token");
+    if (refresh) api.post("/auth/logout/", { refresh }).catch(() => {});
     localStorage.removeItem("access_token");
     localStorage.removeItem("refresh_token");
     localStorage.removeItem("user");

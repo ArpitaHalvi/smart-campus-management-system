@@ -13,35 +13,9 @@ export default function AssignmentsList() {
   const [search, setSearch] = useState('');
   const [filtering, setFiltering] = useState(false);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (search.length >= 3 || search.length === 0) {
-        fetchAssignments();
-      }
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [search]);
-
-  useEffect(() => {
-    // Initial load
-    fetchAssignments();
-  }, []);
-
   // Refetch assignments when component comes into focus (e.g., after returning from detail page)
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (!document.hidden) {
-        fetchAssignments();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, []);
-
   const fetchAssignments = async () => {
     try {
-      setLoading(true);
       const params = search ? { search } : {};
       const response = await api.get('/assignments/assignments/', { params });
       setAssignments(response.data.results || response.data);
@@ -53,6 +27,36 @@ export default function AssignmentsList() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (search.length >= 3 || search.length === 0) {
+        setLoading(true);
+        fetchAssignments();
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    // Start loading from a callback so the effect itself sets no state
+    const timer = setTimeout(() => {
+      // Initial load
+      fetchAssignments();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchAssignments();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, []);
 
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -78,18 +82,18 @@ export default function AssignmentsList() {
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
-        <AlertCircle className="text-red-600" size={20} />
+      <div className="bg-danger/10 border border-danger/30 rounded-lg p-4 flex items-center gap-3">
+        <AlertCircle className="text-danger" size={20} />
         <div>
-          <h3 className="font-semibold text-red-900">Error Loading Assignments</h3>
-          <p className="text-red-700 text-sm">{error}</p>
+          <h3 className="font-semibold text-danger">Error Loading Assignments</h3>
+          <p className="text-danger text-sm">{error}</p>
         </div>
       </div>
     );
@@ -99,11 +103,11 @@ export default function AssignmentsList() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold text-gray-900">Assignments</h1>
+        <h1 className="text-3xl font-bold text-ink">Assignments</h1>
         {user?.role !== 'STUDENT' && (
           <Link
             to="/faculty/assignments/new"
-            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition"
+            className="bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg font-medium transition"
           >
             + New Assignment
           </Link>
@@ -117,16 +121,16 @@ export default function AssignmentsList() {
           placeholder="Search assignments... (minimum 3 characters)"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
         />
       </div>
 
       {/* Empty State */}
       {assignments.length === 0 ? (
-        <div className="bg-gray-50 border border-gray-200 rounded-lg p-12 text-center">
-          <FileText className="mx-auto mb-4 text-gray-400" size={48} />
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">No Assignments</h3>
-          <p className="text-gray-600">
+        <div className="bg-background border border-line rounded-lg p-12 text-center">
+          <FileText className="mx-auto mb-4 text-ink-muted" size={48} />
+          <h3 className="text-lg font-semibold text-ink mb-2">No Assignments</h3>
+          <p className="text-ink-secondary">
             {search
               ? 'No assignments match your search'
               : 'Create your first assignment to get started'}
@@ -146,19 +150,19 @@ export default function AssignmentsList() {
                     ? `/student/assignments/${assignment.id}`
                     : `/faculty/assignments/${assignment.id}`
                 }
-                className="bg-white rounded-lg border border-gray-200 hover:shadow-md transition p-6"
+                className="bg-surface rounded-lg border border-line hover:shadow-md transition p-6"
               >
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                    <h3 className="text-lg font-semibold text-ink mb-2">
                       {assignment.title}
                     </h3>
-                    <p className="text-gray-600 text-sm mb-3 line-clamp-2">
+                    <p className="text-ink-secondary text-sm mb-3 line-clamp-2">
                       {assignment.description}
                     </p>
 
                     {/* Meta Info */}
-                    <div className="flex flex-wrap gap-4 text-sm text-gray-600">
+                    <div className="flex flex-wrap gap-4 text-sm text-ink-secondary">
                       <div className="flex items-center gap-1">
                         <Calendar size={16} />
                         <span>
@@ -179,12 +183,12 @@ export default function AssignmentsList() {
                   <div className="flex flex-col items-end gap-2">
                     <div className="flex gap-2">
                       {!assignment.is_published && (
-                        <span className="px-3 py-1 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded-full">
+                        <span className="px-3 py-1 bg-warning/15 text-warning text-xs font-semibold rounded-full">
                           Draft
                         </span>
                       )}
                       {assignment.is_published && (
-                        <span className="px-3 py-1 bg-green-100 text-green-800 text-xs font-semibold rounded-full">
+                        <span className="px-3 py-1 bg-success/15 text-success text-xs font-semibold rounded-full">
                           Published
                         </span>
                       )}
@@ -195,10 +199,10 @@ export default function AssignmentsList() {
                       <div
                         className={`text-xs font-semibold ${
                           isOver
-                            ? 'text-red-600'
+                            ? 'text-danger'
                             : daysLeft <= 2
-                            ? 'text-orange-600'
-                            : 'text-gray-600'
+                            ? 'text-warning'
+                            : 'text-ink-secondary'
                         }`}
                       >
                         {isOver
@@ -209,7 +213,7 @@ export default function AssignmentsList() {
                       </div>
                     )}
 
-                    <ChevronRight className="text-gray-400" size={20} />
+                    <ChevronRight className="text-ink-muted" size={20} />
                   </div>
                 </div>
               </Link>

@@ -4,6 +4,7 @@ from .views import (
     ChangePasswordView,
     ForgotPasswordView,
     LoginView,
+    LogoutView,
     MeView,
     ResetPasswordView,
     UserListCreateView,
@@ -15,6 +16,7 @@ from .views import (
 
 urlpatterns = [
     path('login/', LoginView.as_view(), name='login'),
+    path('logout/', LogoutView.as_view(), name='logout'),
     path('me/', MeView.as_view(), name='me'),
     path('me/password/', ChangePasswordView.as_view(), name='change-password'),
     path('user-role/', UserRoleView.as_view(), name='user-role'),

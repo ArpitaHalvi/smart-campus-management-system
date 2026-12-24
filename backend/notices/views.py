@@ -22,6 +22,29 @@ from .permissions import (
 )
 
 
+def audience_filter(user):
+    """
+    Which notices this user is an intended reader of. A notice with no audience
+    rows (older notices) is for everyone; otherwise one audience must match the
+    user: everyone, their department, semester or section, or the user by name.
+    Students are matched on their record; faculty only on "everyone" or by name.
+    """
+    match = Q(audiences__isnull=True) | Q(audiences__audience_type='ALL')
+    named = 'FACULTY' if user.role == User.Role.FACULTY else 'STUDENT'
+    match |= Q(audiences__audience_type=named, audiences__user=user)
+
+    student = getattr(user, 'student_profile', None) if user.role == User.Role.STUDENT else None
+    if student is not None:
+        for kind, field, value in (
+            ('DEPARTMENT', 'department', student.department_id),
+            ('SEMESTER', 'semester', student.semester_id),
+            ('SECTION', 'section', student.section_id),
+        ):
+            if value is not None:  # a student with no section can't be matched by one
+                match |= Q(**{'audiences__audience_type': kind, f'audiences__{field}_id': value})
+    return match
+
+
 class NoticeViewSet(viewsets.ModelViewSet):
     """
     ViewSet for Notice management.
@@ -56,7 +79,8 @@ class NoticeViewSet(viewsets.ModelViewSet):
                     (
                         Q(expires_at__isnull=True) |
                         Q(expires_at__gt=timezone.now())
-                    )
+                    ) &
+                    audience_filter(user)
                 )
             ).filter(is_archived=False).select_related('created_by').prefetch_related('audiences').distinct()
         
@@ -70,7 +94,7 @@ class NoticeViewSet(viewsets.ModelViewSet):
                 is_archived=False
             ).filter(
                 Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
-            ).select_related('created_by').prefetch_related('audiences').distinct()
+            ).filter(audience_filter(user)).select_related('created_by').prefetch_related('audiences').distinct()
         
         else:
             return Notice.objects.none()

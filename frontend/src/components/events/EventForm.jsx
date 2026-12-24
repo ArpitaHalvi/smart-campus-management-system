@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 export default function EventForm() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(id));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [departments, setDepartments] = useState([]);
@@ -22,13 +22,6 @@ export default function EventForm() {
     organizing_department: '',
   });
 
-  useEffect(() => {
-    fetchDepartments();
-    if (id) {
-      loadEvent();
-    }
-  }, [id]);
-
   const fetchDepartments = async () => {
     try {
       const response = await api.get('/academics/departments/');
@@ -40,7 +33,6 @@ export default function EventForm() {
 
   const loadEvent = async () => {
     try {
-      setLoading(true);
       const response = await api.get(`/events/events/${id}/`);
       
       // Convert ISO datetime strings to datetime-local format (YYYY-MM-DDTHH:mm)
@@ -67,6 +59,17 @@ export default function EventForm() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    // Start loading from a callback so the effect itself sets no state
+    const timer = setTimeout(() => {
+      fetchDepartments();
+      if (id) {
+        loadEvent();
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [id]);
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -153,7 +156,7 @@ export default function EventForm() {
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
   }
@@ -161,28 +164,28 @@ export default function EventForm() {
   return (
     <div className="max-w-4xl">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-bold text-gray-900">
+        <h1 className="text-3xl font-bold text-ink">
           {id ? 'Edit Event' : 'Create Event'}
         </h1>
         <button
           onClick={() => navigate(-1)}
-          className="p-2 hover:bg-gray-100 rounded-lg transition"
+          className="p-2 hover:bg-surface-secondary rounded-lg transition"
         >
-          <X size={24} className="text-gray-600" />
+          <X size={24} className="text-ink-secondary" />
         </button>
       </div>
 
       {error && (
-        <div className="mb-4 bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
-          <AlertCircle className="text-red-600" size={20} />
-          <p className="text-red-700">{error}</p>
+        <div className="mb-4 bg-danger/10 border border-danger/30 rounded-lg p-4 flex items-center gap-3">
+          <AlertCircle className="text-danger" size={20} />
+          <p className="text-danger">{error}</p>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-lg border border-gray-200 p-6 space-y-6">
+      <form onSubmit={handleSubmit} className="bg-surface rounded-lg border border-line p-6 space-y-6">
         {/* Title */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
             Event Title *
           </label>
           <input
@@ -192,13 +195,13 @@ export default function EventForm() {
             onChange={handleInputChange}
             required
             placeholder="Enter event title"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           />
         </div>
 
         {/* Description */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
             Description *
           </label>
           <textarea
@@ -208,13 +211,13 @@ export default function EventForm() {
             required
             rows="4"
             placeholder="Provide a detailed description of the event"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           />
         </div>
 
         {/* Location/Venue */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
             Venue *
           </label>
           <input
@@ -224,20 +227,20 @@ export default function EventForm() {
             onChange={handleInputChange}
             required
             placeholder="Enter event venue/location"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           />
         </div>
 
         {/* Department (Optional) */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
             Department (Optional)
           </label>
           <select
             name="organizing_department"
             value={formData.organizing_department}
             onChange={handleInputChange}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           >
             <option value="">Select Department (Leave empty for all)</option>
             {departments.map((dept) => (
@@ -251,7 +254,7 @@ export default function EventForm() {
         {/* Date/Time */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
+            <label className="block text-sm font-semibold text-ink-secondary mb-2">
               Start Date/Time *
             </label>
             <input
@@ -260,11 +263,11 @@ export default function EventForm() {
               value={formData.start_datetime}
               onChange={handleInputChange}
               required
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
+            <label className="block text-sm font-semibold text-ink-secondary mb-2">
               End Date/Time *
             </label>
             <input
@@ -273,14 +276,14 @@ export default function EventForm() {
               value={formData.end_datetime}
               onChange={handleInputChange}
               required
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
             />
           </div>
         </div>
 
         {/* Registration Deadline */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
             Registration Deadline *
           </label>
           <input
@@ -289,13 +292,13 @@ export default function EventForm() {
             value={formData.registration_deadline}
             onChange={handleInputChange}
             required
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           />
         </div>
 
         {/* Max Participants */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
             Max Participants (Optional)
           </label>
           <input
@@ -305,7 +308,7 @@ export default function EventForm() {
             onChange={handleInputChange}
             min="0"
             placeholder="Maximum attendees (leave blank for unlimited)"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           />
         </div>
 
@@ -314,7 +317,7 @@ export default function EventForm() {
           <button
             type="submit"
             disabled={submitting}
-            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition disabled:opacity-50 flex items-center justify-center gap-2"
+            className="flex-1 bg-primary hover:bg-primary-dark text-white px-6 py-2 rounded-lg font-medium transition disabled:opacity-50 flex items-center justify-center gap-2"
           >
             <Save size={18} />
             {submitting ? 'Saving...' : 'Save Event'}
@@ -322,7 +325,7 @@ export default function EventForm() {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition"
+            className="px-6 py-2 border border-line-strong text-ink-secondary rounded-lg font-medium hover:bg-background transition"
           >
             Cancel
           </button>

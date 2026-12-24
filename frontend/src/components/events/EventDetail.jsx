@@ -14,12 +14,6 @@ export default function EventDetail() {
   const [userRole, setUserRole] = useState(null);
   const [isRegistered, setIsRegistered] = useState(false);
 
-  useEffect(() => {
-    loadEvent();
-    getUserRole();
-    checkRegistration();
-  }, [id]);
-
   const getUserRole = async () => {
     try {
       const response = await api.get('/auth/user-role/');
@@ -41,7 +35,6 @@ export default function EventDetail() {
 
   const loadEvent = async () => {
     try {
-      setLoading(true);
       const response = await api.get(`/events/events/${id}/`);
       setEvent(response.data);
       setError(null);
@@ -52,6 +45,16 @@ export default function EventDetail() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    // Start loading from a callback so the effect itself sets no state
+    const timer = setTimeout(() => {
+      loadEvent();
+      getUserRole();
+      checkRegistration();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [id]);
 
   const handlePublish = async () => {
     try {
@@ -133,7 +136,7 @@ export default function EventDetail() {
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
   }
@@ -143,18 +146,18 @@ export default function EventDetail() {
       <div className="max-w-4xl space-y-4">
         <button
           onClick={() => navigate(-1)}
-          className="flex items-center gap-2 px-4 py-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+          className="flex items-center gap-2 px-4 py-2 text-primary hover:bg-primary/10 rounded-lg transition"
         >
           <ArrowLeft size={20} />
           Go Back
         </button>
-        <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+        <div className="bg-danger/10 border border-danger/30 rounded-lg p-6">
           <div className="flex items-start gap-3">
-            <AlertCircle className="text-red-600 mt-1" size={24} />
+            <AlertCircle className="text-danger mt-1" size={24} />
             <div>
-              <h2 className="text-lg font-semibold text-red-900 mb-2">Unable to Load Event</h2>
-              <p className="text-red-700 mb-3">{error}</p>
-              <p className="text-sm text-red-600">The event may have been deleted or you don't have permission to view it.</p>
+              <h2 className="text-lg font-semibold text-danger mb-2">Unable to Load Event</h2>
+              <p className="text-danger mb-3">{error}</p>
+              <p className="text-sm text-danger">The event may have been deleted or you don't have permission to view it.</p>
             </div>
           </div>
         </div>
@@ -163,7 +166,7 @@ export default function EventDetail() {
   }
 
   if (!event) {
-    return <div className="text-gray-600">Event not found</div>;
+    return <div className="text-ink-secondary">Event not found</div>;
   }
 
   const isFacultyOrAdmin = userRole === 'FACULTY' || userRole === 'ADMIN';
@@ -191,34 +194,34 @@ export default function EventDetail() {
       <div className="flex items-center gap-4 mb-6">
         <button
           onClick={() => navigate(-1)}
-          className="p-2 hover:bg-gray-100 rounded-lg transition"
+          className="p-2 hover:bg-surface-secondary rounded-lg transition"
         >
-          <ArrowLeft size={24} className="text-gray-600" />
+          <ArrowLeft size={24} className="text-ink-secondary" />
         </button>
-        <h1 className="text-3xl font-bold text-gray-900">{event.title}</h1>
+        <h1 className="text-3xl font-bold text-ink">{event.title}</h1>
       </div>
 
       <div className="grid gap-6">
         {/* Main Content */}
-        <div className="bg-white rounded-lg border border-gray-200 p-6">
+        <div className="bg-surface rounded-lg border border-line p-6">
           {/* Status Bar */}
-          <div className="flex flex-wrap items-center gap-3 mb-6 pb-6 border-b border-gray-200">
+          <div className="flex flex-wrap items-center gap-3 mb-6 pb-6 border-b border-line">
             {!event.is_published ? (
-              <span className="px-3 py-1 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded-full">
+              <span className="px-3 py-1 bg-warning/15 text-warning text-xs font-semibold rounded-full">
                 Draft
               </span>
             ) : (
-              <span className="px-3 py-1 bg-green-100 text-green-800 text-xs font-semibold rounded-full">
+              <span className="px-3 py-1 bg-success/15 text-success text-xs font-semibold rounded-full">
                 Published
               </span>
             )}
 
             {isUpcoming ? (
-              <span className="px-3 py-1 bg-blue-100 text-blue-800 text-xs font-semibold rounded-full">
+              <span className="px-3 py-1 bg-primary/15 text-primary-dark text-xs font-semibold rounded-full">
                 Upcoming
               </span>
             ) : (
-              <span className="px-3 py-1 bg-gray-100 text-gray-800 text-xs font-semibold rounded-full">
+              <span className="px-3 py-1 bg-surface-secondary text-ink text-xs font-semibold rounded-full">
                 Past
               </span>
             )}
@@ -227,16 +230,16 @@ export default function EventDetail() {
               <div className="flex gap-2 ml-auto">
                 <Link
                   to={`/faculty/events/${id}/edit`}
-                  className="p-2 hover:bg-gray-100 rounded-lg transition"
+                  className="p-2 hover:bg-surface-secondary rounded-lg transition"
                   title="Edit"
                 >
-                  <Edit2 size={18} className="text-blue-600" />
+                  <Edit2 size={18} className="text-primary" />
                 </Link>
                 {!event.is_published ? (
                   <button
                     onClick={handlePublish}
                     disabled={submitting}
-                    className="px-3 py-1 bg-green-600 hover:bg-green-700 text-white text-xs font-semibold rounded-lg transition disabled:opacity-50"
+                    className="px-3 py-1 bg-success hover:bg-success/90 text-white text-xs font-semibold rounded-lg transition disabled:opacity-50"
                   >
                     Publish
                   </button>
@@ -244,7 +247,7 @@ export default function EventDetail() {
                   <button
                     onClick={handleUnpublish}
                     disabled={submitting}
-                    className="px-3 py-1 bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold rounded-lg transition disabled:opacity-50"
+                    className="px-3 py-1 bg-warning hover:bg-warning/90 text-white text-xs font-semibold rounded-lg transition disabled:opacity-50"
                   >
                     Unpublish
                   </button>
@@ -252,10 +255,10 @@ export default function EventDetail() {
                 <button
                   onClick={handleDelete}
                   disabled={submitting}
-                  className="p-2 hover:bg-red-100 rounded-lg transition disabled:opacity-50"
+                  className="p-2 hover:bg-danger/20 rounded-lg transition disabled:opacity-50"
                   title="Delete"
                 >
-                  <Trash2 size={18} className="text-red-600" />
+                  <Trash2 size={18} className="text-danger" />
                 </button>
               </div>
             )}
@@ -263,26 +266,26 @@ export default function EventDetail() {
 
           {/* Description */}
           <div className="mb-6">
-            <p className="text-gray-700 whitespace-pre-wrap leading-relaxed">{event.description}</p>
+            <p className="text-ink-secondary whitespace-pre-wrap leading-relaxed">{event.description}</p>
           </div>
 
           {/* Event Details */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 pb-6 border-t border-gray-200 pt-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 pb-6 border-t border-line pt-6">
             <div className="flex items-start gap-3">
-              <Calendar className="text-blue-600 mt-1" size={20} />
+              <Calendar className="text-primary mt-1" size={20} />
               <div>
-                <p className="text-xs text-gray-600 font-semibold uppercase">Start Date</p>
-                <p className="text-sm font-medium text-gray-900">
+                <p className="text-xs text-ink-secondary font-semibold uppercase">Start Date</p>
+                <p className="text-sm font-medium text-ink">
                   {formatDateTime(event.start_datetime)}
                 </p>
               </div>
             </div>
 
             <div className="flex items-start gap-3">
-              <Calendar className="text-blue-600 mt-1" size={20} />
+              <Calendar className="text-primary mt-1" size={20} />
               <div>
-                <p className="text-xs text-gray-600 font-semibold uppercase">End Date</p>
-                <p className="text-sm font-medium text-gray-900">
+                <p className="text-xs text-ink-secondary font-semibold uppercase">End Date</p>
+                <p className="text-sm font-medium text-ink">
                   {formatDateTime(event.end_datetime)}
                 </p>
               </div>
@@ -290,17 +293,17 @@ export default function EventDetail() {
 
             {event.venue && (
               <div className="flex items-start gap-3">
-                <MapPin className="text-blue-600 mt-1" size={20} />
+                <MapPin className="text-primary mt-1" size={20} />
                 <div>
-                  <p className="text-xs text-gray-600 font-semibold uppercase">Venue</p>
-                  <p className="text-sm font-medium text-gray-900">{event.venue}</p>
+                  <p className="text-xs text-ink-secondary font-semibold uppercase">Venue</p>
+                  <p className="text-sm font-medium text-ink">{event.venue}</p>
                 </div>
               </div>
             )}
           </div>
 
           {/* Registration Info */}
-          <div className="flex items-center gap-2 text-sm text-gray-600">
+          <div className="flex items-center gap-2 text-sm text-ink-secondary">
             <Users size={16} />
             <span>
               {event.current_participants || 0} registered
@@ -311,11 +314,11 @@ export default function EventDetail() {
 
         {/* Faculty Actions */}
         {isFacultyOrAdmin && event.is_published && (
-          <div className="bg-white rounded-lg border border-gray-200 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Registrations</h2>
+          <div className="bg-surface rounded-lg border border-line p-6">
+            <h2 className="text-lg font-semibold text-ink mb-4">Registrations</h2>
             <Link
               to={`/faculty/events/${id}/registrations`}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg font-medium transition"
             >
               <Users size={18} />
               View All Registrations
@@ -325,12 +328,12 @@ export default function EventDetail() {
 
         {/* Student Actions */}
         {userRole === 'STUDENT' && event.is_published && event.is_registration_open && isUpcoming && (
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
+          <div className="bg-primary/10 border border-primary-light rounded-lg p-6">
             {isRegistered ? (
               <button
                 onClick={handleCancel}
                 disabled={submitting}
-                className="inline-flex items-center gap-2 px-6 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-6 py-2 bg-danger hover:bg-danger/90 text-white rounded-lg font-medium transition disabled:opacity-50"
               >
                 <LogOut size={18} />
                 {submitting ? 'Cancelling...' : 'Cancel Registration'}
@@ -339,13 +342,13 @@ export default function EventDetail() {
               <button
                 onClick={handleRegister}
                 disabled={submitting || isFull}
-                className="inline-flex items-center gap-2 px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-6 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg font-medium transition disabled:opacity-50"
               >
                 <LogIn size={18} />
                 {submitting ? 'Registering...' : isFull ? 'Event Full' : 'Register for Event'}
               </button>
             )}
-            {isFull && <p className="text-sm text-blue-700 mt-2">This event has reached its capacity.</p>}
+            {isFull && <p className="text-sm text-primary-dark mt-2">This event has reached its capacity.</p>}
           </div>
         )}
       </div>

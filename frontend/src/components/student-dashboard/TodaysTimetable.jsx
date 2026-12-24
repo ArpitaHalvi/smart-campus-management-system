@@ -33,7 +33,7 @@ function TodaysTimetable({ classes, index, className = "" }) {
   const finished = classes.length > 0 && remaining === 0;
 
   return (
-    <Panel title="Today's classes" note={format(now, "EEEE d MMM")} sample index={index} className={className}>
+    <Panel title="Today's classes" note={format(now, "EEEE d MMM")} index={index} className={className}>
       {classes.length === 0 ? (
         <Empty title="No classes today" hint="Nothing on the timetable. Use the time to catch up." />
       ) : (
@@ -52,7 +52,7 @@ function TodaysTimetable({ classes, index, className = "" }) {
           <ol className="mt-3">
             {rows.map((c) => (
               <li
-                key={c.start + c.subject}
+                key={c.id}
                 className={`relative grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-3 border-t border-line py-3 first:border-t-0 ${
                   c.state === "now" ? "-mx-2 rounded-lg bg-primary/6 px-2" : ""
                 }`}
@@ -75,7 +75,7 @@ function TodaysTimetable({ classes, index, className = "" }) {
                     )}
                   </div>
                   <p className={`truncate text-sm ${c.state === "done" ? "text-ink-muted" : "text-ink-secondary"}`}>
-                    {c.kind} · {c.room} · {c.faculty}
+                    {c.room} · {c.faculty}
                   </p>
                   {c.state === "now" && (
                     <div className="mt-2">

@@ -18,13 +18,8 @@ export default function EvaluationForm() {
     feedback_visible: false,
   });
 
-  useEffect(() => {
-    loadData();
-  }, [id, submissionId]);
-
   const loadData = async () => {
     try {
-      setLoading(true);
       const [submissionRes, assignmentRes] = await Promise.all([
         api.get(`/assignments/submissions/${submissionId}/`),
         api.get(`/assignments/assignments/${id}/`),
@@ -46,6 +41,14 @@ export default function EvaluationForm() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    // Start loading from a callback so the effect itself sets no state
+    const timer = setTimeout(() => {
+      loadData();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [id, submissionId]);
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -105,22 +108,22 @@ export default function EvaluationForm() {
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
   }
 
   if (error && !submission) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
-        <AlertCircle className="text-red-600" size={20} />
-        <p className="text-red-700">{error}</p>
+      <div className="bg-danger/10 border border-danger/30 rounded-lg p-4 flex items-center gap-3">
+        <AlertCircle className="text-danger" size={20} />
+        <p className="text-danger">{error}</p>
       </div>
     );
   }
 
   if (!submission || !assignment) {
-    return <div className="text-gray-600">Submission not found</div>;
+    return <div className="text-ink-secondary">Submission not found</div>;
   }
 
   return (
@@ -128,38 +131,38 @@ export default function EvaluationForm() {
       <div className="flex items-center gap-4 mb-6">
         <button
           onClick={() => navigate(-1)}
-          className="p-2 hover:bg-gray-100 rounded-lg transition"
+          className="p-2 hover:bg-surface-secondary rounded-lg transition"
         >
-          <ArrowLeft size={24} className="text-gray-600" />
+          <ArrowLeft size={24} className="text-ink-secondary" />
         </button>
-        <h1 className="text-3xl font-bold text-gray-900">Evaluate Submission</h1>
+        <h1 className="text-3xl font-bold text-ink">Evaluate Submission</h1>
       </div>
 
       {error && (
-        <div className="mb-4 bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
-          <AlertCircle className="text-red-600" size={20} />
-          <p className="text-red-700">{error}</p>
+        <div className="mb-4 bg-danger/10 border border-danger/30 rounded-lg p-4 flex items-center gap-3">
+          <AlertCircle className="text-danger" size={20} />
+          <p className="text-danger">{error}</p>
         </div>
       )}
 
       <div className="grid gap-6">
         {/* Submission Info */}
-        <div className="bg-white rounded-lg border border-gray-200 p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Submission Details</h2>
+        <div className="bg-surface rounded-lg border border-line p-6">
+          <h2 className="text-lg font-semibold text-ink mb-4">Submission Details</h2>
 
           <div className="grid grid-cols-2 gap-4 mb-4">
             <div>
-              <p className="text-xs text-gray-600 font-semibold uppercase">Student</p>
-              <p className="text-sm font-medium text-gray-900">{submission.student_name}</p>
-              <p className="text-xs text-gray-600">{submission.student_email}</p>
+              <p className="text-xs text-ink-secondary font-semibold uppercase">Student</p>
+              <p className="text-sm font-medium text-ink">{submission.student_name}</p>
+              <p className="text-xs text-ink-secondary">{submission.student_email}</p>
             </div>
             <div>
-              <p className="text-xs text-gray-600 font-semibold uppercase">Assignment</p>
-              <p className="text-sm font-medium text-gray-900">{assignment.title}</p>
+              <p className="text-xs text-ink-secondary font-semibold uppercase">Assignment</p>
+              <p className="text-sm font-medium text-ink">{assignment.title}</p>
             </div>
             <div>
-              <p className="text-xs text-gray-600 font-semibold uppercase">Submitted</p>
-              <p className="text-sm font-medium text-gray-900">
+              <p className="text-xs text-ink-secondary font-semibold uppercase">Submitted</p>
+              <p className="text-sm font-medium text-ink">
                 {new Date(submission.submitted_at).toLocaleDateString('en-US', {
                   month: 'short',
                   day: 'numeric',
@@ -170,15 +173,15 @@ export default function EvaluationForm() {
               </p>
             </div>
             <div>
-              <p className="text-xs text-gray-600 font-semibold uppercase">Max Marks</p>
-              <p className="text-sm font-medium text-gray-900">{assignment.max_marks}</p>
+              <p className="text-xs text-ink-secondary font-semibold uppercase">Max Marks</p>
+              <p className="text-sm font-medium text-ink">{assignment.max_marks}</p>
             </div>
           </div>
 
           {submission.comments && (
             <div>
-              <p className="text-sm font-semibold text-gray-700 mb-2">Student Comments</p>
-              <div className="bg-gray-50 rounded-lg p-3 text-sm text-gray-700 whitespace-pre-wrap">
+              <p className="text-sm font-semibold text-ink-secondary mb-2">Student Comments</p>
+              <div className="bg-background rounded-lg p-3 text-sm text-ink-secondary whitespace-pre-wrap">
                 {submission.comments}
               </div>
             </div>
@@ -186,11 +189,11 @@ export default function EvaluationForm() {
         </div>
 
         {/* Submission File */}
-        <div className="bg-white rounded-lg border border-gray-200 p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Submission File</h2>
+        <div className="bg-surface rounded-lg border border-line p-6">
+          <h2 className="text-lg font-semibold text-ink mb-4">Submission File</h2>
           <button
             onClick={handleDownload}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg font-medium transition"
           >
             <Download size={18} />
             Download Submission
@@ -198,12 +201,12 @@ export default function EvaluationForm() {
         </div>
 
         {/* Evaluation Form */}
-        <form onSubmit={handleSubmit} className="bg-white rounded-lg border border-gray-200 p-6 space-y-6">
-          <h2 className="text-lg font-semibold text-gray-900">Evaluation</h2>
+        <form onSubmit={handleSubmit} className="bg-surface rounded-lg border border-line p-6 space-y-6">
+          <h2 className="text-lg font-semibold text-ink">Evaluation</h2>
 
           {/* Marks */}
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
+            <label className="block text-sm font-semibold text-ink-secondary mb-2">
               Marks Obtained * (out of {assignment.max_marks})
             </label>
             <input
@@ -214,16 +217,16 @@ export default function EvaluationForm() {
               required
               min="0"
               max={assignment.max_marks}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
             />
-            <p className="text-xs text-gray-600 mt-1">
+            <p className="text-xs text-ink-secondary mt-1">
               Range: 0 - {assignment.max_marks}
             </p>
           </div>
 
           {/* Feedback */}
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
+            <label className="block text-sm font-semibold text-ink-secondary mb-2">
               Feedback
             </label>
             <textarea
@@ -232,21 +235,21 @@ export default function EvaluationForm() {
               onChange={handleInputChange}
               rows="6"
               placeholder="Provide constructive feedback for the student"
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
             />
           </div>
 
           {/* Feedback Visible Checkbox */}
-          <div className="flex items-center gap-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
+          <div className="flex items-center gap-3 p-4 bg-primary/10 rounded-lg border border-primary-light">
             <input
               type="checkbox"
               id="feedback_visible"
               name="feedback_visible"
               checked={formData.feedback_visible}
               onChange={handleInputChange}
-              className="w-5 h-5 text-blue-600 rounded focus:ring-2 focus:ring-blue-500 cursor-pointer"
+              className="w-5 h-5 text-primary rounded focus:ring-2 focus:ring-primary cursor-pointer"
             />
-            <label htmlFor="feedback_visible" className="text-sm font-medium text-gray-700 cursor-pointer">
+            <label htmlFor="feedback_visible" className="text-sm font-medium text-ink-secondary cursor-pointer">
               Feedback Visible to Student
             </label>
           </div>
@@ -256,7 +259,7 @@ export default function EvaluationForm() {
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition disabled:opacity-50 flex items-center justify-center gap-2"
+              className="flex-1 bg-primary hover:bg-primary-dark text-white px-6 py-2 rounded-lg font-medium transition disabled:opacity-50 flex items-center justify-center gap-2"
             >
               <Save size={18} />
               {submitting ? 'Submitting...' : 'Submit Evaluation'}
@@ -264,7 +267,7 @@ export default function EvaluationForm() {
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition"
+              className="px-6 py-2 border border-line-strong text-ink-secondary rounded-lg font-medium hover:bg-background transition"
             >
               Cancel
             </button>

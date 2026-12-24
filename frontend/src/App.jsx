@@ -36,6 +36,8 @@ import SubjectProfile from "./components/subjects/SubjectProfile";
 import AttendanceMarkingInterface from "./components/attendance/AttendanceMarkingInterface";
 import AttendanceSessionList from "./components/attendance/AttendanceSessionList";
 import AttendanceSessionDetail from "./components/attendance/AttendanceSessionDetail";
+import LowAttendance from "./components/attendance/LowAttendance";
+import StudentAttendance from "./components/student-attendance/StudentAttendance";
 import TimetableList from "./components/timetable/TimetableList";
 import TimetableForm from "./components/timetable/TimetableForm";
 
@@ -105,6 +107,7 @@ function App() {
             <Route path="subjects/:id" element={<SubjectProfile />} />
             <Route path="attendance" element={<AttendanceSessionList />} />
             <Route path="attendance/mark" element={<AttendanceMarkingInterface />} />
+            <Route path="attendance/low" element={<LowAttendance />} />
             <Route path="attendance/:id" element={<AttendanceSessionDetail />} />
             <Route path="timetable" element={<TimetableList />} />
             <Route path="timetable/new" element={<TimetableForm />} />
@@ -137,6 +140,7 @@ function App() {
             <Route path="departments" element={<DepartmentsList />} />
             <Route path="attendance" element={<AttendanceSessionList />} />
             <Route path="attendance/mark" element={<AttendanceMarkingInterface />} />
+            <Route path="attendance/low" element={<LowAttendance />} />
             <Route path="attendance/:id" element={<AttendanceSessionDetail />} />
             <Route path="timetable" element={<TimetableList />} />
             <Route path="academics" element={<AcademicsPage />}>
@@ -180,6 +184,7 @@ function App() {
           >
             <Route index element={<StudentDashboard />} />
             <Route path="record" element={<MyRecord />} />
+            <Route path="attendance" element={<StudentAttendance />} />
             <Route path="timetable" element={<TimetableList />} />
 
             {/* Assignments */}

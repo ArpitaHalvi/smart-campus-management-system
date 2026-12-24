@@ -4,6 +4,18 @@ from django.utils import timezone
 from .models import Event, EventRegistration
 
 
+def check_event_times(start, end, registration_deadline):
+    """An event must end after it starts, and registration must close before it starts."""
+    if start and end and end <= start:
+        raise serializers.ValidationError({
+            'end_datetime': 'End datetime must be after start datetime.'
+        })
+    if start and registration_deadline and registration_deadline >= start:
+        raise serializers.ValidationError({
+            'registration_deadline': 'Registration deadline must be before event start.'
+        })
+
+
 class EventSerializer(serializers.ModelSerializer):
     """Serializer for Event listing and creation."""
 
@@ -37,23 +49,10 @@ class EventSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, attrs):
-        """Cross-field validation."""
-        start = attrs.get('start_datetime')
-        end = attrs.get('end_datetime')
-        registration_deadline = attrs.get('registration_deadline')
-        
-        if start and end:
-            if end <= start:
-                raise serializers.ValidationError({
-                    'end_datetime': 'End datetime must be after start datetime.'
-                })
-        
-        if start and registration_deadline:
-            if registration_deadline >= start:
-                raise serializers.ValidationError({
-                    'registration_deadline': 'Registration deadline must be before event start.'
-                })
-        
+        """Cross-field validation (a partial edit is checked against the saved times)."""
+        saved = self.instance
+        pick = lambda name: attrs[name] if name in attrs else getattr(saved, name, None)
+        check_event_times(pick('start_datetime'), pick('end_datetime'), pick('registration_deadline'))
         return attrs
 
 
@@ -211,3 +210,8 @@ class EventCreateSerializer(serializers.ModelSerializer):
                 'Maximum participants must be greater than 0.'
             )
         return value
+
+    def validate(self, attrs):
+        check_event_times(
+            attrs.get('start_datetime'), attrs.get('end_datetime'), attrs.get('registration_deadline'))
+        return attrs

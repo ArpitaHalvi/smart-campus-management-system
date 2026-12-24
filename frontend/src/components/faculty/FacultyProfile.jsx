@@ -7,6 +7,7 @@ import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import Button from "../ui/Button";
 import FacultyForm from "./FacultyForm";
+import FacultyWorkload from "./FacultyWorkload";
 import { useFacultyBase } from "./useFacultyBase";
 
 /** Admin only: toggle faculty active/inactive status. */
@@ -229,6 +230,9 @@ function FacultyProfile() {
           </section>
         </div>
       </div>
+
+      {/* The workload is for admins and for the faculty member themselves */}
+      {(isAdmin || faculty.user === user.id) && <FacultyWorkload facultyId={faculty.id} />}
     </div>
   );
 }

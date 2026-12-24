@@ -9,6 +9,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .emails import send_password_reset_email
@@ -34,6 +36,35 @@ class LoginView(TokenObtainPairView):
     serializer_class = LoginSerializer
     permission_classes = [AllowAny]
     authentication_classes = []
+
+
+class LogoutView(APIView):
+    """
+    POST {"refresh"} -> revokes that refresh token, so it can't be used to get
+    new access tokens. Answers the same whether or not it was already revoked.
+    The short-lived access token simply runs out (30 minutes) and can't be
+    refreshed.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes = []  # the refresh token itself is the proof of who is signing out
+
+    def post(self, request):
+        refresh = request.data.get('refresh')
+        if not refresh:
+            return Response({'refresh': ['This field is required.']}, status=400)
+        try:
+            RefreshToken(refresh).blacklist()
+        except TokenError:
+            # Already revoked or expired: nothing left to revoke. Anything that
+            # isn't a refresh token at all (junk, or an access token) is an error.
+            try:
+                unchecked = RefreshToken(refresh, verify=False)
+            except TokenError:
+                return Response({'detail': 'That is not a valid token.'}, status=400)
+            if unchecked.payload.get('token_type') != 'refresh':
+                return Response({'detail': 'That is not a refresh token.'}, status=400)
+        return Response({'detail': 'Signed out.'})
 
 
 class MeView(APIView):

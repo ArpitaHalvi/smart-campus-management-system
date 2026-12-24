@@ -11,13 +11,8 @@ export default function SubmissionsList() {
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    fetchSubmissions();
-  }, [id]);
-
   const fetchSubmissions = async () => {
     try {
-      setRefreshing(true);
       const response = await api.get(`/assignments/assignments/${id}/submissions/`);
       setSubmissions(response.data.results || response.data);
       setError(null);
@@ -30,7 +25,16 @@ export default function SubmissionsList() {
     }
   };
 
+  useEffect(() => {
+    // Start loading from a callback so the effect itself sets no state
+    const timer = setTimeout(() => {
+      fetchSubmissions();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [id]);
+
   const handleRefresh = () => {
+    setRefreshing(true);
     fetchSubmissions();
   };
 
@@ -47,16 +51,16 @@ export default function SubmissionsList() {
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
-        <AlertCircle className="text-red-600" size={20} />
-        <p className="text-red-700">{error}</p>
+      <div className="bg-danger/10 border border-danger/30 rounded-lg p-4 flex items-center gap-3">
+        <AlertCircle className="text-danger" size={20} />
+        <p className="text-danger">{error}</p>
       </div>
     );
   }
@@ -64,70 +68,70 @@ export default function SubmissionsList() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold text-gray-900">Submissions</h1>
+        <h1 className="text-3xl font-bold text-ink">Submissions</h1>
         <div className="flex items-center gap-4">
           <button
             onClick={handleRefresh}
             disabled={refreshing}
-            className="inline-flex items-center gap-2 px-3 py-2 text-blue-600 hover:text-blue-700 font-medium text-sm disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-3 py-2 text-primary hover:text-primary-dark font-medium text-sm disabled:opacity-50"
           >
             <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
             Refresh
           </button>
-          <div className="text-sm text-gray-600">
-            Total: <span className="font-semibold text-gray-900">{submissions.length}</span>
+          <div className="text-sm text-ink-secondary">
+            Total: <span className="font-semibold text-ink">{submissions.length}</span>
           </div>
         </div>
       </div>
 
       {submissions.length === 0 ? (
-        <div className="bg-gray-50 border border-gray-200 rounded-lg p-12 text-center">
-          <FileText className="mx-auto mb-4 text-gray-400" size={48} />
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">No Submissions Yet</h3>
-          <p className="text-gray-600">Submissions will appear here once students submit their assignments.</p>
+        <div className="bg-background border border-line rounded-lg p-12 text-center">
+          <FileText className="mx-auto mb-4 text-ink-muted" size={48} />
+          <h3 className="text-lg font-semibold text-ink mb-2">No Submissions Yet</h3>
+          <p className="text-ink-secondary">Submissions will appear here once students submit their assignments.</p>
         </div>
       ) : (
-        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+        <div className="bg-surface rounded-lg border border-line overflow-hidden">
           <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200">
+            <thead className="bg-background border-b border-line">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase">
+                <th className="px-6 py-3 text-left text-xs font-semibold text-ink-secondary uppercase">
                   Student
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase">
+                <th className="px-6 py-3 text-left text-xs font-semibold text-ink-secondary uppercase">
                   Submitted At
                 </th>
-                <th className="px-6 py-3 text-center text-xs font-semibold text-gray-700 uppercase">
+                <th className="px-6 py-3 text-center text-xs font-semibold text-ink-secondary uppercase">
                   Status
                 </th>
-                <th className="px-6 py-3 text-center text-xs font-semibold text-gray-700 uppercase">
+                <th className="px-6 py-3 text-center text-xs font-semibold text-ink-secondary uppercase">
                   Marks
                 </th>
-                <th className="px-6 py-3 text-center text-xs font-semibold text-gray-700 uppercase">
+                <th className="px-6 py-3 text-center text-xs font-semibold text-ink-secondary uppercase">
                   Action
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200">
+            <tbody className="divide-y divide-line">
               {submissions.map((submission) => (
-                <tr key={submission.id} className="hover:bg-gray-50 transition">
+                <tr key={submission.id} className="hover:bg-background transition">
                   <td className="px-6 py-4">
-                    <div className="text-sm font-medium text-gray-900">
+                    <div className="text-sm font-medium text-ink">
                       {submission.student_name || 'Anonymous'}
                     </div>
-                    <div className="text-xs text-gray-500">{submission.student_email}</div>
+                    <div className="text-xs text-ink-muted">{submission.student_email}</div>
                   </td>
-                  <td className="px-6 py-4 text-sm text-gray-600">
+                  <td className="px-6 py-4 text-sm text-ink-secondary">
                     {formatDate(submission.submitted_at)}
                   </td>
                   <td className="px-6 py-4 text-center">
                     {submission.status === 'evaluated' ? (
-                      <div className="inline-flex items-center gap-1 px-2 py-1 bg-green-100 text-green-800 text-xs font-semibold rounded-full">
+                      <div className="inline-flex items-center gap-1 px-2 py-1 bg-success/15 text-success text-xs font-semibold rounded-full">
                         <CheckCircle size={14} />
                         Evaluated
                       </div>
                     ) : (
-                      <div className="inline-flex items-center gap-1 px-2 py-1 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded-full">
+                      <div className="inline-flex items-center gap-1 px-2 py-1 bg-warning/15 text-warning text-xs font-semibold rounded-full">
                         <Clock size={14} />
                         {submission.status || 'Pending'}
                       </div>
@@ -135,18 +139,18 @@ export default function SubmissionsList() {
                   </td>
                   <td className="px-6 py-4 text-center">
                     {submission.status === 'evaluated' && submission.marks_obtained !== null ? (
-                      <span className="text-sm font-semibold text-gray-900">
+                      <span className="text-sm font-semibold text-ink">
                         {submission.marks_obtained}
                       </span>
                     ) : (
-                      <span className="text-sm text-gray-500">-</span>
+                      <span className="text-sm text-ink-muted">-</span>
                     )}
                   </td>
                   <td className="px-6 py-4 text-center">
                     {submission.status !== 'evaluated' ? (
                       <Link
                         to={`/faculty/assignments/${id}/submissions/${submission.id}/evaluate`}
-                        className="inline-flex items-center gap-1 px-3 py-1 text-blue-600 hover:text-blue-700 font-medium text-sm"
+                        className="inline-flex items-center gap-1 px-3 py-1 text-primary hover:text-primary-dark font-medium text-sm"
                       >
                         <Eye size={16} />
                         Evaluate
@@ -154,7 +158,7 @@ export default function SubmissionsList() {
                     ) : (
                       <Link
                         to={`/faculty/assignments/${id}/submissions/${submission.id}/evaluate`}
-                        className="inline-flex items-center gap-1 px-3 py-1 text-green-600 hover:text-green-700 font-medium text-sm"
+                        className="inline-flex items-center gap-1 px-3 py-1 text-success hover:text-success font-medium text-sm"
                       >
                         <Eye size={16} />
                         Review

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Loader2, Search, UserPlus } from "lucide-react";
-import toast from "react-hot-toast";
 import api from "../../services/api";
 import { useSearchInput } from "../../hooks/useSearchInput";
 import PageHeader from "../admin/PageHeader";

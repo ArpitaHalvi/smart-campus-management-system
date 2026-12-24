@@ -10,8 +10,8 @@ class SectionDetailSerializer(serializers.ModelSerializer):
     """Read-only nested section details for Timetable."""
     class Meta:
         model = Section
-        fields = ['id', 'name', 'year']
-        read_only_fields = ['id', 'name', 'year']
+        fields = ['id', 'name']
+        read_only_fields = ['id', 'name']
 
 
 class SubjectDetailSerializer(serializers.ModelSerializer):

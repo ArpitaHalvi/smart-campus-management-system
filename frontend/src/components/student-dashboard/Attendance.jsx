@@ -1,8 +1,8 @@
 import { format } from "date-fns";
-import Panel from "./Panel";
+import Panel, { Empty } from "./Panel";
 import LineChart from "./LineChart";
 import { useCountUp, useInView } from "./hooks";
-import { ATTENDANCE_MINIMUM } from "./sampleData";
+import { ATTENDANCE_MINIMUM } from "./liveData";
 
 const classes = (n) => `${n} ${n === 1 ? "class" : "classes"}`;
 
@@ -29,11 +29,19 @@ function Bar({ percent, seen, tone = "primary", height = "h-2", delay = 0 }) {
  */
 export function AttendanceSummary({ attendance, index, className = "" }) {
   const [ref, seen] = useInView(0.2);
-  const { overall, subjects, attended, held } = attendance;
+  const { overall, subjects, attended, held } = attendance ?? { overall: { percent: 0 }, subjects: [] };
   const shown = useCountUp(overall.percent, seen, 1200, 1);
 
+  if (!attendance) {
+    return (
+      <Panel title="Attendance" index={index} className={className}>
+        <Empty title="No attendance yet" hint="It will appear here once your faculty marks the first class." />
+      </Panel>
+    );
+  }
+
   return (
-    <Panel title="Attendance" sample index={index} className={className}>
+    <Panel title="Attendance" index={index} className={className}>
       <div ref={ref}>
         <div className="mt-4 flex items-baseline gap-1">
           <span className="tnum text-4xl leading-none font-semibold tracking-[-0.03em]">{shown.toFixed(1)}</span>
@@ -98,7 +106,14 @@ export function AttendanceSummary({ attendance, index, className = "" }) {
 
 /** Attendance by week, against the minimum. */
 export function AttendanceTrend({ attendance, index, className = "" }) {
-  const { weekly } = attendance;
+  const weekly = attendance?.weekly ?? [];
+  if (weekly.length < 2) {
+    return (
+      <Panel title="Attendance by week" note="Last 12 weeks" index={index} className={className}>
+        <Empty title="Not enough data yet" hint="The weekly trend needs classes marked in at least two weeks." />
+      </Panel>
+    );
+  }
   const now = weekly[weekly.length - 1].value;
   const before = weekly[weekly.length - 2].value;
   const change = now - before;
@@ -109,7 +124,7 @@ export function AttendanceTrend({ attendance, index, className = "" }) {
   const tone = Math.abs(change) < 2 ? "text-ink-secondary" : change > 0 ? "text-success" : "text-danger";
 
   return (
-    <Panel title="Attendance by week" note="Last 12 weeks" sample index={index} className={className}>
+    <Panel title="Attendance by week" note="Last 12 weeks" index={index} className={className}>
       <p className="mt-3 text-[0.9375rem] text-ink-secondary">
         <span className="tnum font-medium text-ink">{now}%</span> this week,{" "}
         {change === 0 ? (

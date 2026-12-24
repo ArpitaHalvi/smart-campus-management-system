@@ -1,5 +1,6 @@
 
 from django.core.exceptions import ObjectDoesNotExist
+from django.db.models import Case, IntegerField, Value, When
 
 from rest_framework import generics
 from rest_framework.permissions import BasePermission
@@ -24,9 +25,16 @@ class IsAdminFacultyOrStudent(BasePermission):
 
 def get_user_timetable(user):
 
+    # Days are stored as text, which sorts alphabetically (Friday first), so
+    # order them by their place in the week instead.
+    day_order = Case(
+        *[When(day=day, then=Value(i)) for i, day in enumerate(Timetable.Day.values)],
+        default=Value(len(Timetable.Day.values)),
+        output_field=IntegerField(),
+    )
     queryset = Timetable.objects.select_related(
         'section', 'subject', 'faculty', 'faculty__user'
-    )
+    ).annotate(day_order=day_order).order_by('day_order', 'start_time', 'id')
 
     if user.role == 'FACULTY':
         try:

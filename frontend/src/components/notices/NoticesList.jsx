@@ -15,33 +15,7 @@ export default function NoticesList() {
   const [categories, setCategories] = useState([]);
   const [userRole, setUserRole] = useState(null);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (search.length >= 3 || search.length === 0) {
-        fetchNotices();
-      }
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [search, category]);
-
-  useEffect(() => {
-    getUserRole();
-    fetchCategories();
-    fetchNotices();
-  }, []);
-
   // Refetch notices when component comes into focus (e.g., after returning from detail page)
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (!document.hidden) {
-        fetchNotices();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, []);
-
   const getUserRole = async () => {
     try {
       const response = await api.get('/auth/user-role/');
@@ -53,7 +27,6 @@ export default function NoticesList() {
 
   const fetchNotices = async () => {
     try {
-      setLoading(true);
       const params = {};
       if (search) params.search = search;
       if (category) params.category = category;
@@ -68,6 +41,27 @@ export default function NoticesList() {
     }
   };
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (search.length >= 3 || search.length === 0) {
+        setLoading(true);
+        fetchNotices();
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [search, category]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchNotices();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, []);
+
   const fetchCategories = async () => {
     try {
       const response = await api.get('/notices/notices/categories/');
@@ -76,6 +70,16 @@ export default function NoticesList() {
       console.error('Failed to load categories');
     }
   };
+
+  useEffect(() => {
+    // Start loading from a callback so the effect itself sets no state
+    const timer = setTimeout(() => {
+      getUserRole();
+      fetchCategories();
+      fetchNotices();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -88,16 +92,16 @@ export default function NoticesList() {
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
-        <AlertCircle className="text-red-600" size={20} />
-        <p className="text-red-700">{error}</p>
+      <div className="bg-danger/10 border border-danger/30 rounded-lg p-4 flex items-center gap-3">
+        <AlertCircle className="text-danger" size={20} />
+        <p className="text-danger">{error}</p>
       </div>
     );
   }
@@ -106,11 +110,11 @@ export default function NoticesList() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold text-gray-900">Notices</h1>
+        <h1 className="text-3xl font-bold text-ink">Notices</h1>
         {(userRole === 'FACULTY' || userRole === 'ADMIN') && (
           <Link
             to="/faculty/notices/new"
-            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition flex items-center gap-2"
+            className="bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg font-medium transition flex items-center gap-2"
           >
             <Plus size={18} />
             New Notice
@@ -126,10 +130,10 @@ export default function NoticesList() {
             placeholder="Search notices... (minimum 3 characters)"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           />
           {search.length > 0 && search.length < 3 && (
-            <p className="text-xs text-amber-600 mt-1">
+            <p className="text-xs text-warning mt-1">
               Type at least {3 - search.length} more character{3 - search.length !== 1 ? 's' : ''} to search
             </p>
           )}
@@ -137,7 +141,7 @@ export default function NoticesList() {
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          className="px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
         >
           <option value="">All Categories</option>
           {categories && categories.length > 0 && categories.map((cat) => {
@@ -154,10 +158,10 @@ export default function NoticesList() {
 
       {/* Empty State */}
       {notices.length === 0 ? (
-        <div className="bg-gray-50 border border-gray-200 rounded-lg p-12 text-center">
-          <MessageSquare className="mx-auto mb-4 text-gray-400" size={48} />
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">No Notices</h3>
-          <p className="text-gray-600">
+        <div className="bg-background border border-line rounded-lg p-12 text-center">
+          <MessageSquare className="mx-auto mb-4 text-ink-muted" size={48} />
+          <h3 className="text-lg font-semibold text-ink mb-2">No Notices</h3>
+          <p className="text-ink-secondary">
             {search || category ? 'No notices match your filters' : 'No notices available yet'}
           </p>
         </div>
@@ -171,26 +175,26 @@ export default function NoticesList() {
                   ? `/student/notices/${notice.id}`
                   : `/faculty/notices/${notice.id}`
               }
-              className="bg-white rounded-lg border border-gray-200 hover:shadow-md transition p-6 relative"
+              className="bg-surface rounded-lg border border-line hover:shadow-md transition p-6 relative"
             >
               {notice.is_pinned && (
-                <div className="absolute top-4 right-4 text-yellow-500">
+                <div className="absolute top-4 right-4 text-warning">
                   <Pin size={20} fill="currentColor" />
                 </div>
               )}
 
               <div className="pr-8">
-                <h3 className="text-lg font-semibold text-gray-900 mb-2">{notice.title}</h3>
-                <p className="text-gray-600 text-sm mb-3 line-clamp-2">{notice.content}</p>
+                <h3 className="text-lg font-semibold text-ink mb-2">{notice.title}</h3>
+                <p className="text-ink-secondary text-sm mb-3 line-clamp-2">{notice.content}</p>
 
                 {/* Meta Info */}
-                <div className="flex flex-wrap gap-4 text-sm text-gray-600">
+                <div className="flex flex-wrap gap-4 text-sm text-ink-secondary">
                   <div className="flex items-center gap-1">
                     <Calendar size={16} />
                     <span>{formatDate(notice.published_at || notice.created_at)}</span>
                   </div>
                   {notice.category && (
-                    <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-semibold">
+                    <span className="px-2 py-1 bg-primary/15 text-primary-dark rounded-full text-xs font-semibold">
                       {notice.category_display || notice.category}
                     </span>
                   )}
@@ -200,11 +204,11 @@ export default function NoticesList() {
               {/* Status Badges */}
               <div className="absolute bottom-4 right-4 flex gap-2 items-center">
                 {notice.is_published ? (
-                  <span className="px-3 py-1 bg-green-100 text-green-800 text-xs font-semibold rounded-full">
+                  <span className="px-3 py-1 bg-success/15 text-success text-xs font-semibold rounded-full">
                     Published
                   </span>
                 ) : (
-                  <span className="px-3 py-1 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded-full">
+                  <span className="px-3 py-1 bg-warning/15 text-warning text-xs font-semibold rounded-full">
                     Draft
                   </span>
                 )}

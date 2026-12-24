@@ -89,12 +89,33 @@ class AttendanceSessionSerializer(serializers.ModelSerializer):
             'created_at',
         ]
         read_only_fields = ['id', 'subject_details', 'section_details', 'faculty_details', 'created_at']
+        # Admins have no faculty profile, so the client may omit (or null) the faculty
+        extra_kwargs = {'faculty': {'required': False, 'allow_null': True}}
+
+    def _default_faculty(self, subject):
+        """Who is taking the class when the client didn't say: the signed-in faculty
+        member, otherwise the subject's only allocated faculty member."""
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        if user is not None and user.is_authenticated:
+            profile = Faculty.objects.filter(user=user).first()
+            if profile:
+                return profile
+        allocated = list(Faculty.objects.filter(subject_allocations__subject=subject)[:2])
+        if len(allocated) == 1:
+            return allocated[0]
+        raise serializers.ValidationError({
+            'faculty': 'Choose the faculty member taking this class '
+                       '(this subject has none or several allocated).'
+        })
 
     def validate(self, data):
         subject = data.get(
             'subject',
             self.instance.subject if self.instance else None
         )
+        if not self.instance and data.get('faculty') is None and subject:
+            data['faculty'] = self._default_faculty(subject)
         section = data.get(
             'section',
             self.instance.section if self.instance else None
@@ -146,6 +167,12 @@ class AttendanceRecordSerializer(serializers.ModelSerializer):
     student_details = StudentDetailSerializer(source='student', read_only=True)
     session_details = AttendanceSessionDetailSerializer(source='session', read_only=True)
 
+    # Read-only context from the session, so a student's report can be grouped
+    # by subject and by week without extra requests.
+    subject = serializers.IntegerField(source='session.subject_id', read_only=True)
+    subject_name = serializers.CharField(source='session.subject.name', read_only=True)
+    attendance_date = serializers.DateField(source='session.attendance_date', read_only=True)
+
     class Meta:
         model = AttendanceRecord
         fields = [
@@ -154,6 +181,9 @@ class AttendanceRecordSerializer(serializers.ModelSerializer):
             'session_details',
             'student',
             'student_details',
+            'subject',
+            'subject_name',
+            'attendance_date',
             'status',
             'remarks',
             'marked_at',

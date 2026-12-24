@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 export default function AssignmentForm() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(id));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [file, setFile] = useState(null);
@@ -26,13 +26,6 @@ export default function AssignmentForm() {
     allow_resubmission: false,
   });
 
-  useEffect(() => {
-    fetchSemestersAndSections();
-    if (id) {
-      loadAssignment();
-    }
-  }, [id]);
-
   const fetchSemestersAndSections = async () => {
     try {
       const [semesterRes, sectionRes] = await Promise.all([
@@ -48,7 +41,6 @@ export default function AssignmentForm() {
 
   const loadAssignment = async () => {
     try {
-      setLoading(true);
       const response = await api.get(`/assignments/assignments/${id}/`);
       
       // Convert ISO datetime strings to datetime-local format (YYYY-MM-DDTHH:mm)
@@ -77,6 +69,17 @@ export default function AssignmentForm() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    // Start loading from a callback so the effect itself sets no state
+    const timer = setTimeout(() => {
+      fetchSemestersAndSections();
+      if (id) {
+        loadAssignment();
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [id]);
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -170,7 +173,7 @@ export default function AssignmentForm() {
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
   }
@@ -178,28 +181,28 @@ export default function AssignmentForm() {
   return (
     <div className="max-w-4xl">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-bold text-gray-900">
+        <h1 className="text-3xl font-bold text-ink">
           {id ? 'Edit Assignment' : 'Create Assignment'}
         </h1>
         <button
           onClick={() => navigate(-1)}
-          className="p-2 hover:bg-gray-100 rounded-lg transition"
+          className="p-2 hover:bg-surface-secondary rounded-lg transition"
         >
-          <X size={24} className="text-gray-600" />
+          <X size={24} className="text-ink-secondary" />
         </button>
       </div>
 
       {error && (
-        <div className="mb-4 bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
-          <AlertCircle className="text-red-600" size={20} />
-          <p className="text-red-700">{error}</p>
+        <div className="mb-4 bg-danger/10 border border-danger/30 rounded-lg p-4 flex items-center gap-3">
+          <AlertCircle className="text-danger" size={20} />
+          <p className="text-danger">{error}</p>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-lg border border-gray-200 p-6 space-y-6">
+      <form onSubmit={handleSubmit} className="bg-surface rounded-lg border border-line p-6 space-y-6">
         {/* Title */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
             Title *
           </label>
           <input
@@ -209,13 +212,13 @@ export default function AssignmentForm() {
             onChange={handleInputChange}
             required
             placeholder="Enter assignment title"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           />
         </div>
 
         {/* Subject */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
             Subject *
           </label>
           <input
@@ -225,13 +228,13 @@ export default function AssignmentForm() {
             onChange={handleInputChange}
             required
             placeholder="Enter subject name or code"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           />
         </div>
 
         {/* Semester */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
             Semester *
           </label>
           <select
@@ -239,7 +242,7 @@ export default function AssignmentForm() {
             value={formData.semester}
             onChange={handleInputChange}
             required
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           >
             <option value="">Select Semester</option>
             {semesters.map((sem) => (
@@ -252,7 +255,7 @@ export default function AssignmentForm() {
 
         {/* Section */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
             Section *
           </label>
           <select
@@ -260,7 +263,7 @@ export default function AssignmentForm() {
             value={formData.section}
             onChange={handleInputChange}
             required
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           >
             <option value="">Select Section</option>
             {sections.map((sec) => (
@@ -273,7 +276,7 @@ export default function AssignmentForm() {
 
         {/* Description */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
             Description *
           </label>
           <textarea
@@ -283,13 +286,13 @@ export default function AssignmentForm() {
             required
             rows="4"
             placeholder="Provide a detailed description of the assignment"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           />
         </div>
 
         {/* Instructions */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
             Instructions
           </label>
           <textarea
@@ -298,28 +301,28 @@ export default function AssignmentForm() {
             onChange={handleInputChange}
             rows="4"
             placeholder="Provide submission guidelines and instructions"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           />
         </div>
 
         {/* Allow Resubmission */}
-        <div className="flex items-center gap-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
+        <div className="flex items-center gap-3 p-4 bg-primary/10 rounded-lg border border-primary-light">
           <input
             type="checkbox"
             id="allow_resubmission"
             name="allow_resubmission"
             checked={formData.allow_resubmission}
             onChange={handleInputChange}
-            className="w-5 h-5 text-blue-600 rounded focus:ring-2 focus:ring-blue-500 cursor-pointer"
+            className="w-5 h-5 text-primary rounded focus:ring-2 focus:ring-primary cursor-pointer"
           />
-          <label htmlFor="allow_resubmission" className="text-sm font-medium text-gray-700 cursor-pointer">
+          <label htmlFor="allow_resubmission" className="text-sm font-medium text-ink-secondary cursor-pointer">
             Allow students to resubmit assignments
           </label>
         </div>
 
         {/* Max Marks */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
             Maximum Marks *
           </label>
           <input
@@ -329,13 +332,13 @@ export default function AssignmentForm() {
             onChange={handleInputChange}
             required
             min="1"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           />
         </div>
 
         {/* Deadline */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
             Deadline *
           </label>
           <input
@@ -344,24 +347,24 @@ export default function AssignmentForm() {
             value={formData.deadline}
             onChange={handleInputChange}
             required
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           />
         </div>
 
         {/* File Attachment */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <label className="block text-sm font-semibold text-ink-secondary mb-2">
             Attachment (Optional)
           </label>
-          <p className="text-xs text-gray-600 mb-2">Allowed: PDF, DOC, DOCX, TXT, ZIP (Max 10MB)</p>
+          <p className="text-xs text-ink-secondary mb-2">Allowed: PDF, DOC, DOCX, TXT, ZIP (Max 10MB)</p>
           <input
             type="file"
             onChange={handleFileChange}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
           />
-          {file && <p className="mt-2 text-sm text-green-600">Selected: {file.name}</p>}
+          {file && <p className="mt-2 text-sm text-success">Selected: {file.name}</p>}
           {formData.file_url && !file && (
-            <p className="mt-2 text-sm text-blue-600">Current file attached</p>
+            <p className="mt-2 text-sm text-primary">Current file attached</p>
           )}
         </div>
 
@@ -370,7 +373,7 @@ export default function AssignmentForm() {
           <button
             type="submit"
             disabled={submitting}
-            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition disabled:opacity-50 flex items-center justify-center gap-2"
+            className="flex-1 bg-primary hover:bg-primary-dark text-white px-6 py-2 rounded-lg font-medium transition disabled:opacity-50 flex items-center justify-center gap-2"
           >
             <Save size={18} />
             {submitting ? 'Saving...' : 'Save Assignment'}
@@ -378,7 +381,7 @@ export default function AssignmentForm() {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition"
+            className="px-6 py-2 border border-line-strong text-ink-secondary rounded-lg font-medium hover:bg-background transition"
           >
             Cancel
           </button>

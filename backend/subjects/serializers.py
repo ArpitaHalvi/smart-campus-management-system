@@ -70,6 +70,32 @@ class SubjectSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'department_details', 'semester_details', 'section_details', 'created_at', 'updated_at']
 
+    def validate(self, data):
+        """
+        A subject's department, semester and section must agree: the section
+        belongs to a course under that department, and, when the section is tied
+        to a semester, that is the subject's semester. Only checked when one of
+        the three is being set, so deactivating an older subject is never blocked.
+        """
+        if self.instance and not any(k in data for k in ('department', 'semester', 'section')):
+            return data
+        pick = lambda k: data[k] if k in data else getattr(self.instance, k, None)
+        department, semester, section = pick('department'), pick('semester'), pick('section')
+        if section is None:
+            return data
+        if section.semester_id and semester and section.semester_id != semester.id:
+            raise serializers.ValidationError({
+                'section': f'Section {section.name} is for {section.semester.name} of '
+                           f'{section.semester.academic_year.name}, not {semester.name}.'
+            })
+        course_dept = section.course.department_id
+        if course_dept and department and course_dept != department.id:
+            raise serializers.ValidationError({
+                'section': f'Section {section.name} belongs to {section.course.name}, which is under '
+                           f'{section.course.department.name}, not {department.name}.'
+            })
+        return data
+
 
 
 class SubjectDetailSerializer(serializers.ModelSerializer):

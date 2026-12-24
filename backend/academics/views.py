@@ -48,7 +48,8 @@ class _Detail(_Read, RetrieveUpdateAPIView):
 
 # ------------------------------------------------------------------ departments
 class DepartmentListCreateView(_ListCreate):
-    queryset = Department.objects.select_related('head').annotate(active_students=_active_students())
+    # annotate() drops the model's default ordering, and pagination needs one
+    queryset = Department.objects.select_related('head').annotate(active_students=_active_students()).order_by('name')
     serializer_class = DepartmentSerializer
     filter_backends = [SearchFilter]
     search_fields = ['name', 'code', 'description']
@@ -92,7 +93,7 @@ class CourseListCreateView(_ListCreate):
     search_fields = ['name', 'code', 'description']
 
     def get_queryset(self):
-        qs = Course.objects.select_related('department').annotate(active_students=_active_students())
+        qs = Course.objects.select_related('department').annotate(active_students=_active_students()).order_by('name')
         department = self.request.query_params.get('department')
         return qs.filter(department_id=department) if department and department.isdigit() else qs
 
@@ -109,7 +110,7 @@ class SectionListCreateView(_ListCreate):
     def get_queryset(self):
         qs = Section.objects.select_related('course', 'semester__academic_year').annotate(
             active_students=_active_students()
-        )
+        ).order_by('course__name', 'semester__number', 'name')
         params = self.request.query_params
         for param, field in (('course', 'course_id'), ('semester', 'semester_id'), ('year', 'semester__academic_year_id')):
             value = params.get(param)

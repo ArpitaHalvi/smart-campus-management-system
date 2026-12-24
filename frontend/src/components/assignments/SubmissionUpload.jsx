@@ -15,11 +15,6 @@ export default function SubmissionUpload() {
   const [comments, setComments] = useState('');
   const [existingSubmission, setExistingSubmission] = useState(null);
 
-  useEffect(() => {
-    loadAssignment();
-    loadExistingSubmission();
-  }, [id]);
-
   const loadAssignment = async () => {
     try {
       const response = await api.get(`/assignments/assignments/${id}/`);
@@ -43,6 +38,15 @@ export default function SubmissionUpload() {
       console.error('Failed to load existing submission');
     }
   };
+
+  useEffect(() => {
+    // Start loading from a callback so the effect itself sets no state
+    const timer = setTimeout(() => {
+      loadAssignment();
+      loadExistingSubmission();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [id]);
 
   const handleFileChange = (e) => {
     const selectedFile = e.target.files[0];
@@ -104,22 +108,22 @@ export default function SubmissionUpload() {
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
   }
 
   if (error && !assignment) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
-        <AlertCircle className="text-red-600" size={20} />
-        <p className="text-red-700">{error}</p>
+      <div className="bg-danger/10 border border-danger/30 rounded-lg p-4 flex items-center gap-3">
+        <AlertCircle className="text-danger" size={20} />
+        <p className="text-danger">{error}</p>
       </div>
     );
   }
 
   if (!assignment) {
-    return <div className="text-gray-600">Assignment not found</div>;
+    return <div className="text-ink-secondary">Assignment not found</div>;
   }
 
   const isOverdue = new Date(assignment.deadline) < new Date();
@@ -127,22 +131,22 @@ export default function SubmissionUpload() {
   return (
     <div className="max-w-2xl">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-bold text-gray-900">Submit Assignment</h1>
+        <h1 className="text-3xl font-bold text-ink">Submit Assignment</h1>
         <button
           onClick={() => navigate(-1)}
-          className="p-2 hover:bg-gray-100 rounded-lg transition"
+          className="p-2 hover:bg-surface-secondary rounded-lg transition"
         >
-          <X size={24} className="text-gray-600" />
+          <X size={24} className="text-ink-secondary" />
         </button>
       </div>
 
-      <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-6">
+      <div className="bg-surface rounded-lg border border-line p-6 space-y-6">
         {/* Assignment Info */}
-        <div className="bg-gray-50 rounded-lg p-4">
-          <h2 className="text-lg font-semibold text-gray-900 mb-2">{assignment.title}</h2>
-          <p className="text-sm text-gray-600">
+        <div className="bg-background rounded-lg p-4">
+          <h2 className="text-lg font-semibold text-ink mb-2">{assignment.title}</h2>
+          <p className="text-sm text-ink-secondary">
             Deadline:{' '}
-            <span className={isOverdue ? 'text-red-600 font-semibold' : 'text-gray-900'}>
+            <span className={isOverdue ? 'text-danger font-semibold' : 'text-ink'}>
               {new Date(assignment.deadline).toLocaleDateString('en-US', {
                 month: 'short',
                 day: 'numeric',
@@ -157,51 +161,51 @@ export default function SubmissionUpload() {
 
         {/* Existing Submission Alert */}
         {existingSubmission && (
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-            <p className="text-sm text-blue-700">
+          <div className="bg-primary/10 border border-primary-light rounded-lg p-4">
+            <p className="text-sm text-primary-dark">
               <strong>Note:</strong> You have already submitted this assignment. Uploading a new file will replace your previous submission.
             </p>
-            <p className="text-xs text-blue-600 mt-2">
+            <p className="text-xs text-primary mt-2">
               Last submitted: {new Date(existingSubmission.submitted_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
             </p>
           </div>
         )}
 
         {isOverdue && (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-            <p className="text-sm text-red-700">
+          <div className="bg-danger/10 border border-danger/30 rounded-lg p-4">
+            <p className="text-sm text-danger">
               <strong>Warning:</strong> The deadline for this assignment has passed. Late submissions may incur penalties.
             </p>
           </div>
         )}
 
         {error && (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
-            <AlertCircle className="text-red-600" size={20} />
-            <p className="text-red-700 text-sm">{error}</p>
+          <div className="bg-danger/10 border border-danger/30 rounded-lg p-4 flex items-center gap-3">
+            <AlertCircle className="text-danger" size={20} />
+            <p className="text-danger text-sm">{error}</p>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* File Upload */}
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-3">
+            <label className="block text-sm font-semibold text-ink-secondary mb-3">
               Upload Your Assignment *
             </label>
-            <p className="text-xs text-gray-600 mb-3">
+            <p className="text-xs text-ink-secondary mb-3">
               Allowed: PDF, DOC, DOCX, TXT, ZIP, PNG, JPG (Max 10MB)
             </p>
-            <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition cursor-pointer relative">
+            <div className="border-2 border-dashed border-line-strong rounded-lg p-8 text-center hover:border-primary-soft transition cursor-pointer relative">
               <input
                 type="file"
                 onChange={handleFileChange}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               />
-              <Upload className="mx-auto mb-3 text-gray-400" size={32} />
-              <p className="text-sm font-medium text-gray-700">
+              <Upload className="mx-auto mb-3 text-ink-muted" size={32} />
+              <p className="text-sm font-medium text-ink-secondary">
                 {file ? `Selected: ${file.name}` : 'Click to upload or drag and drop'}
               </p>
-              <p className="text-xs text-gray-600 mt-1">
+              <p className="text-xs text-ink-secondary mt-1">
                 {file ? file.name : 'Choose a file from your computer'}
               </p>
             </div>
@@ -209,7 +213,7 @@ export default function SubmissionUpload() {
 
           {/* Comments */}
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
+            <label className="block text-sm font-semibold text-ink-secondary mb-2">
               Comments (Optional)
             </label>
             <textarea
@@ -217,7 +221,7 @@ export default function SubmissionUpload() {
               onChange={(e) => setComments(e.target.value)}
               rows="4"
               placeholder="Add any comments about your submission..."
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-2 border border-line-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted hover:border-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
             />
           </div>
 
@@ -226,7 +230,7 @@ export default function SubmissionUpload() {
             <button
               type="submit"
               disabled={submitting || !file}
-              className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition disabled:opacity-50 flex items-center justify-center gap-2"
+              className="flex-1 bg-primary hover:bg-primary-dark text-white px-6 py-2 rounded-lg font-medium transition disabled:opacity-50 flex items-center justify-center gap-2"
             >
               <Upload size={18} />
               {submitting ? 'Submitting...' : existingSubmission ? 'Update Submission' : 'Submit Assignment'}
@@ -234,7 +238,7 @@ export default function SubmissionUpload() {
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition"
+              className="px-6 py-2 border border-line-strong text-ink-secondary rounded-lg font-medium hover:bg-background transition"
             >
               Cancel
             </button>

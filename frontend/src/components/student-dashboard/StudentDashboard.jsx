@@ -1,8 +1,16 @@
-import { useMemo, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { format } from "date-fns";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
-import { buildSampleDashboard } from "./sampleData";
+import {
+  buildAssignments,
+  buildAttendance,
+  buildEvents,
+  buildNotices,
+  buildTimetable,
+  dayName,
+  rows,
+} from "./liveData";
 import { AttendanceSummary, AttendanceTrend } from "./Attendance";
 import TodaysTimetable from "./TodaysTimetable";
 import { UpcomingAssignments, RecentNotices, UpcomingEvents } from "./Feeds";
@@ -17,14 +25,19 @@ const greeting = (d) => {
  * The student's home screen.
  *
  * Profile and academic overview come from the student's real record.
- * Attendance, classes, assignments, notices and events are sample data until
- * those modules exist (see sampleData.js); each such panel says so.
+ * Attendance and today's classes come from the attendance and timetable APIs.
+ * Assignments, notices and events come from their own APIs. A panel whose
+ * request fails shows its empty state rather than breaking the page.
  */
 function StudentDashboard() {
   const { user } = useAuth();
   const [student, setStudent] = useState(undefined); // undefined = loading, null = no record
   const [failed, setFailed] = useState(false);
-  const sample = useMemo(() => buildSampleDashboard(new Date()), []);
+  const [attendance, setAttendance] = useState(null);
+  const [timetable, setTimetable] = useState([]);
+  const [assignments, setAssignments] = useState(null); // null = still loading
+  const [notices, setNotices] = useState(null);
+  const [events, setEvents] = useState(null);
   const now = new Date();
 
   useEffect(() => {
@@ -37,6 +50,30 @@ function StudentDashboard() {
         if (err.response?.status === 404) setStudent(null);
         else setFailed(true);
       });
+    // Attendance and timetable are best-effort: if either fails the rest of the dashboard still renders
+    api
+      .get("/attendance/reports/student/")
+      .then((res) => !cancelled && setAttendance(buildAttendance(res.data)))
+      .catch(() => {});
+    Promise.all([api.get("/assignments/assignments/"), api.get("/assignments/submissions/")])
+      .then(([a, s]) => !cancelled && setAssignments(buildAssignments(rows(a), rows(s))))
+      .catch(() => !cancelled && setAssignments([]));
+    api
+      .get("/notices/notices/")
+      .then((res) => !cancelled && setNotices(buildNotices(rows(res)).slice(0, 5)))
+      .catch(() => !cancelled && setNotices([]));
+    api
+      .get("/events/events/", { params: { ordering: "-start_datetime" } })
+      .then((res) => !cancelled && setEvents(buildEvents(rows(res)).slice(0, 5)))
+      .catch(() => !cancelled && setEvents([]));
+
+    const today = dayName(new Date());
+    if (today) {
+      api
+        .get("/timetable/my/", { params: { day: today } })
+        .then((res) => !cancelled && setTimetable(buildTimetable(res.data.results ?? res.data)))
+        .catch(() => {});
+    }
     return () => {
       cancelled = true;
     };
@@ -75,18 +112,18 @@ function StudentDashboard() {
           <div className="contents lg:col-span-3 lg:flex lg:flex-col lg:gap-4">
             <ProfileSummary student={student} index={0} className="order-1 lg:order-none" />
             <AcademicOverview student={student} index={5} className="order-8 lg:order-none" />
-            <RecentNotices notices={sample.notices} index={7} className="order-6 lg:order-none lg:flex-1" />
+            <RecentNotices notices={notices} index={7} className="order-6 lg:order-none lg:flex-1" />
           </div>
 
           <div className="contents lg:col-span-4 lg:flex lg:flex-col lg:gap-4">
-            <TodaysTimetable classes={sample.timetable} index={1} className="order-2 lg:order-none" />
-            <UpcomingAssignments assignments={sample.assignments} index={4} className="order-5 lg:order-none" />
-            <UpcomingEvents events={sample.events} index={6} className="order-7 lg:order-none lg:flex-1" />
+            <TodaysTimetable classes={timetable} index={1} className="order-2 lg:order-none" />
+            <UpcomingAssignments assignments={assignments} index={4} className="order-5 lg:order-none" />
+            <UpcomingEvents events={events} index={6} className="order-7 lg:order-none lg:flex-1" />
           </div>
 
           <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-4">
-            <AttendanceSummary attendance={sample.attendance} index={2} className="order-3 lg:order-none" />
-            <AttendanceTrend attendance={sample.attendance} index={3} className="order-4 lg:order-none lg:flex-1" />
+            <AttendanceSummary attendance={attendance} index={2} className="order-3 lg:order-none" />
+            <AttendanceTrend attendance={attendance} index={3} className="order-4 lg:order-none lg:flex-1" />
           </div>
         </div>
       )}

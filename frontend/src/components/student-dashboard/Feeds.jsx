@@ -10,13 +10,18 @@ function dueIn(date, now) {
   return { label: `In ${days} days`, urgent: false };
 }
 
+/** Placeholder while a panel's data is on its way. */
+const Loading = () => <div className="skeleton mt-4 h-32 rounded-lg" aria-busy="true" aria-label="Loading" />;
+
 export function UpcomingAssignments({ assignments, index, className = "" }) {
   const now = new Date();
-  const inAWeek = assignments.filter((a) => differenceInCalendarDays(a.due, now) <= 7).length;
+  const inAWeek = (assignments ?? []).filter((a) => differenceInCalendarDays(a.due, now) <= 7).length;
 
   return (
-    <Panel title="Upcoming assignments" sample index={index} className={className}>
-      {assignments.length === 0 ? (
+    <Panel title="Upcoming assignments" index={index} className={className}>
+      {assignments === null ? (
+        <Loading />
+      ) : assignments.length === 0 ? (
         <Empty title="Nothing due" hint="No pending assignments. Nice." />
       ) : (
         <>
@@ -51,14 +56,19 @@ export function UpcomingAssignments({ assignments, index, className = "" }) {
 
 export function RecentNotices({ notices, index, className = "" }) {
   return (
-    <Panel title="Recent notices" sample index={index} className={className}>
-      {notices.length === 0 ? (
+    <Panel title="Recent notices" index={index} className={className}>
+      {notices === null ? (
+        <Loading />
+      ) : notices.length === 0 ? (
         <Empty title="No notices" hint="Announcements for you will appear here." />
       ) : (
         <ul className="mt-3 divide-y divide-line">
           {notices.map((n) => (
             <li key={n.id} className="py-3">
-              <p className="text-[0.9375rem] leading-snug font-medium">{n.title}</p>
+              <p className="text-[0.9375rem] leading-snug font-medium">
+                {n.pinned && <span className="mr-1.5 text-xs font-medium text-primary">Pinned</span>}
+                {n.title}
+              </p>
               <p className="mt-1 text-sm text-ink-secondary">
                 {n.kind} · {n.from} · {formatDistanceToNowStrict(n.when, { addSuffix: true })}
               </p>
@@ -73,8 +83,10 @@ export function RecentNotices({ notices, index, className = "" }) {
 export function UpcomingEvents({ events, index, className = "" }) {
   const now = new Date();
   return (
-    <Panel title="Upcoming events" sample index={index} className={className}>
-      {events.length === 0 ? (
+    <Panel title="Upcoming events" index={index} className={className}>
+      {events === null ? (
+        <Loading />
+      ) : events.length === 0 ? (
         <Empty title="No events coming up" hint="Campus events will appear here." />
       ) : (
         <ul className="mt-3 divide-y divide-line">

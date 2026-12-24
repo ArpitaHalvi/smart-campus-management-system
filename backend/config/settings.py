@@ -47,6 +47,7 @@ INSTALLED_APPS = [
 
     # Third-party apps
     'rest_framework',
+    'rest_framework_simplejwt.token_blacklist',  # lets logout revoke a refresh token
     'corsheaders',
     'drf_spectacular',
 
@@ -220,3 +221,6 @@ PASSWORD_RESET_TIMEOUT = 60 * 60  # reset links stay valid for 1 hour (seconds)
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Students below this attendance percentage are flagged in the attendance reports
+ATTENDANCE_THRESHOLD = config('ATTENDANCE_THRESHOLD', default=75, cast=int)

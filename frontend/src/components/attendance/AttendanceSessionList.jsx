@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Loader2, Search, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Search, Plus, TriangleAlert } from "lucide-react";
 import { format } from "date-fns";
 import api from "../../services/api";
 import { useSearchInput } from "../../hooks/useSearchInput";
@@ -96,9 +96,14 @@ function AttendanceSessionList() {
         title="Attendance Sessions"
         description="View and manage attendance records."
         actions={
-          <Button to={`${base.basePath}/mark`}>
-            <Plus size={16} aria-hidden="true" /> Mark Attendance
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button to={`${base.basePath}/low`} variant="secondary">
+              <TriangleAlert size={16} aria-hidden="true" /> Low attendance
+            </Button>
+            <Button to={`${base.basePath}/mark`}>
+              <Plus size={16} aria-hidden="true" /> Mark Attendance
+            </Button>
+          </div>
         }
       />
 

@@ -12,35 +12,40 @@ import toast from "react-hot-toast";
 export function useAttendanceBase() {
   const { user } = useAuth();
   const [facultyId, setFacultyId] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (user?.role === "FACULTY" && !facultyId && !loading) {
-      setLoading(true);
-      api
-        .get("/faculty/", { params: { page_size: 200 } })
-        .then((res) => {
-          const faculty = Array.isArray(res.data) ? res.data : (res.data.results || []);
-          const currentFaculty = faculty.find((f) => f.user === user.id);
-          if (currentFaculty) {
-            setFacultyId(currentFaculty.id);
-          } else {
-            toast.error("Faculty profile not found");
-          }
-          setLoading(false);
-        })
-        .catch(() => {
-          toast.error("Couldn't load faculty profile");
-          setLoading(false);
-        });
-    }
-  }, [user, facultyId, loading]);
+    if (user?.role !== "FACULTY") return;
+    let cancelled = false;
+    api
+      .get("/faculty/", { params: { page_size: 200 } })
+      .then((res) => {
+        if (cancelled) return;
+        const faculty = Array.isArray(res.data) ? res.data : res.data.results || [];
+        const current = faculty.find((f) => f.user === user.id);
+        if (current) {
+          setFacultyId(current.id);
+        } else {
+          setFailed(true);
+          toast.error("Faculty profile not found");
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setFailed(true);
+        toast.error("Couldn't load faculty profile");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, user?.role]);
 
   const basePath = user?.role === "ADMIN" ? "/admin/attendance" : "/faculty/attendance";
 
   return {
     basePath,
     facultyId,
-    loading: user?.role === "FACULTY" && loading,
+    // Still looking up the faculty record (nothing found yet, and no failure)
+    loading: user?.role === "FACULTY" && facultyId === null && !failed,
   };
 }

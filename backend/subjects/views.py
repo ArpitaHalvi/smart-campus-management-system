@@ -15,9 +15,10 @@ class SubjectPagination(PageNumberPagination):
 
 class SubjectListCreateView(ListCreateAPIView):
 
+    # An explicit order keeps pagination stable (pages never repeat or skip rows)
     queryset = Subject.objects.select_related(
         'department', 'semester', 'section'
-    )
+    ).order_by('code')
 
     serializer_class = SubjectSerializer
     pagination_class = SubjectPagination
@@ -69,7 +70,7 @@ class SubjectAllocationListCreateView(ListCreateAPIView):
 
     queryset = SubjectAllocation.objects.select_related(
         'subject', 'faculty', 'faculty__user'
-    )
+    ).order_by('id')
 
     serializer_class = SubjectAllocationSerializer
 

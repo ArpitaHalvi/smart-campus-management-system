@@ -39,15 +39,9 @@ function AttendanceMarkingInterface() {
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Wait for faculty ID to load before enabling marking
-  if (base.loading || (base.basePath.includes("faculty") && !base.facultyId)) {
-    return (
-      <div className="rounded-xl border border-line bg-surface p-6 text-center">
-        <Loader2 size={24} className="animate-spin mx-auto mb-2" />
-        <p>Loading your faculty profile...</p>
-      </div>
-    );
-  }
+  // Marking waits for the faculty ID. The loading screen is shown further down,
+  // after every hook, because hooks can't sit behind an early return.
+  const waitingForFaculty = base.loading || (base.basePath.includes("faculty") && !base.facultyId);
 
   // Load available subjects and sections
   useEffect(() => {
@@ -74,58 +68,79 @@ function AttendanceMarkingInterface() {
 
   // Load students when subject/section is selected
   useEffect(() => {
-    if (!subject || !section) {
-      setStudents([]);
-      setAttendanceRecords({});
-      return;
-    }
+    let cancelled = false;
+    // Start from a callback so the effect itself sets no state
+    const timer = setTimeout(() => {
+      if (waitingForFaculty || !subject || !section) {
+        setStudents([]);
+        setAttendanceRecords({});
+        setLoadingStudents(false);
+        return;
+      }
 
-    setLoadingStudents(true);
-    api
-      .get("/attendance/sessions/", {
-        params: {
-          subject,
-          section,
-          date: attendanceDate,
-        },
-      })
-      .then((res) => {
-        // Check if session already exists
-        const sessions = res.data.results || res.data;
-        if (sessions.length > 0) {
-          // Session exists, load its students
-          const sessionId = sessions[0].id;
-          return api.get(`/attendance/sessions/${sessionId}/students/`);
-        } else {
-          // Create a temporary session to load students
-          return api.post("/attendance/sessions/", {
-            subject: Number(subject),
-            section: Number(section),
-            faculty: base.facultyId,
-            attendance_date: attendanceDate,
-            session_number: Number(sessionNumber),
-          }).then((res) => {
-            const sessionId = res.data.id;
+      setLoadingStudents(true);
+      api
+        .get("/attendance/sessions/", {
+          params: {
+            subject,
+            section,
+            date: attendanceDate,
+          },
+        })
+        .then((res) => {
+          // Check if session already exists
+          const sessions = res.data.results || res.data;
+          if (sessions.length > 0) {
+            // Session exists, load its students
+            const sessionId = sessions[0].id;
             return api.get(`/attendance/sessions/${sessionId}/students/`);
+          } else {
+            // Create a temporary session to load students
+            return api.post("/attendance/sessions/", {
+              subject: Number(subject),
+              section: Number(section),
+              faculty: base.facultyId,
+              attendance_date: attendanceDate,
+              session_number: Number(sessionNumber),
+            }).then((res) => {
+              const sessionId = res.data.id;
+              return api.get(`/attendance/sessions/${sessionId}/students/`);
+            });
+          }
+        })
+        .then((res) => {
+          if (cancelled) return;
+          const studentList = res.data;
+          setStudents(studentList);
+          // Initialize attendance records (null = not marked)
+          const records = {};
+          studentList.forEach((s) => {
+            records[s.id] = s.status || null;
           });
-        }
-      })
-      .then((res) => {
-        const studentList = res.data;
-        setStudents(studentList);
-        // Initialize attendance records (null = not marked)
-        const records = {};
-        studentList.forEach((s) => {
-          records[s.id] = s.status || null;
+          setAttendanceRecords(records);
+          setLoadingStudents(false);
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          toast.error("Couldn't load students for this class");
+          setLoadingStudents(false);
         });
-        setAttendanceRecords(records);
-        setLoadingStudents(false);
-      })
-      .catch((err) => {
-        toast.error("Couldn't load students for this class");
-        setLoadingStudents(false);
-      });
-  }, [subject, section, attendanceDate, sessionNumber]);
+    }, 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [waitingForFaculty, subject, section, attendanceDate, sessionNumber]);
+
+  // Wait for faculty ID to load before enabling marking
+  if (base.loading || (base.basePath.includes("faculty") && !base.facultyId)) {
+    return (
+      <div className="rounded-xl border border-line bg-surface p-6 text-center">
+        <Loader2 size={24} className="animate-spin mx-auto mb-2" />
+        <p>Loading your faculty profile...</p>
+      </div>
+    );
+  }
 
   // Toggle attendance status for a student
   const toggleStatus = (studentId, status) => {

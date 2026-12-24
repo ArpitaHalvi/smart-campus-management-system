@@ -81,7 +81,8 @@ function FacultyForm({ faculty, onSaved, onCancel }) {
 
     const local = {};
     if (!editing && !form.user) local.user = "Select a faculty account.";
-    if (!form.employee_id.trim()) local.employee_id = "Enter an employee ID.";
+    // On a new record the ID can be left blank: the server assigns the next one (F001, F002 ...)
+    if (editing && !form.employee_id.trim()) local.employee_id = "Enter an employee ID.";
     if (!form.designation.trim()) local.designation = "Enter a designation.";
     if (!form.department) local.department = "Select a department.";
 
@@ -163,7 +164,8 @@ function FacultyForm({ faculty, onSaved, onCancel }) {
           value={form.employee_id}
           onChange={set("employee_id")}
           error={errors.employee_id}
-          hint="Unique identifier for this faculty member"
+          optional={!editing}
+          hint={editing ? "Unique identifier for this faculty member" : "Leave blank to assign the next ID automatically (F001, F002 ...)"}
           autoComplete="off"
         />
         <LinkSelect

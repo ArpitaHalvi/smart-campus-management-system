@@ -1,9 +1,14 @@
 
+import math
+
+from django.conf import settings
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.db import transaction
 from drf_spectacular.utils import extend_schema, OpenApiParameter
 
 from rest_framework import generics
+from rest_framework.filters import SearchFilter
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError, PermissionDenied
@@ -51,6 +56,7 @@ def calculate_statistics(records):
     attended = present + late
 
     percentage = round((attended / total) * 100, 2) if total else 0
+    threshold = settings.ATTENDANCE_THRESHOLD
 
     return {
         'total_sessions': total,
@@ -59,6 +65,9 @@ def calculate_statistics(records):
         'absent': absent,
         'attended': attended,
         'attendance_percentage': percentage,
+        'threshold': threshold,
+        # Nothing held yet is not a shortfall
+        'below_threshold': bool(total) and percentage < threshold,
     }
 
 
@@ -76,6 +85,8 @@ class AttendanceSessionListCreateView(generics.ListCreateAPIView):
         subject = self.request.query_params.get('subject')
         attendance_date = self.request.query_params.get('date')
 
+        semester = self.request.query_params.get('semester')
+
         if section:
             queryset = queryset.filter(section_id=section)
 
@@ -84,6 +95,9 @@ class AttendanceSessionListCreateView(generics.ListCreateAPIView):
 
         if attendance_date:
             queryset = queryset.filter(attendance_date=attendance_date)
+
+        if semester:
+            queryset = queryset.filter(subject__semester_id=semester)
 
         return queryset
 
@@ -165,6 +179,15 @@ class AttendanceRecordListCreateView(generics.ListCreateAPIView):
     serializer_class = AttendanceRecordSerializer
     permission_classes = [IsAdminOrFaculty]
 
+    # ?search= matches a student's enrollment number, name or username
+    filter_backends = [SearchFilter]
+    search_fields = [
+        'student__enrollment_number',
+        'student__user__first_name',
+        'student__user__last_name',
+        'student__user__username',
+    ]
+
     def get_queryset(self):
         queryset = AttendanceRecord.objects.filter(
             session__in=get_accessible_sessions(self.request.user)
@@ -173,6 +196,10 @@ class AttendanceRecordListCreateView(generics.ListCreateAPIView):
         session = self.request.query_params.get('session')
         student = self.request.query_params.get('student')
         status = self.request.query_params.get('status')
+        semester = self.request.query_params.get('semester')
+
+        if semester:
+            queryset = queryset.filter(session__subject__semester_id=semester)
 
         if session:
             queryset = queryset.filter(session_id=session)
@@ -648,4 +675,102 @@ class MonthlyAttendanceReportView(APIView):
                 daily_data.values(),
                 key=lambda item: item['date']
             )
+        })
+
+
+# Students below the attendance threshold.
+class LowAttendanceReportView(APIView):
+    permission_classes = [IsAdminOrFaculty]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(name='threshold', type=float, location=OpenApiParameter.QUERY, required=False,
+                             description='Percentage to compare against. Defaults to the college minimum (75).'),
+            OpenApiParameter(name='subject', type=int, location=OpenApiParameter.QUERY, required=False),
+            OpenApiParameter(name='section', type=int, location=OpenApiParameter.QUERY, required=False),
+            OpenApiParameter(name='semester', type=int, location=OpenApiParameter.QUERY, required=False),
+            OpenApiParameter(name='month', type=int, location=OpenApiParameter.QUERY, required=False),
+            OpenApiParameter(name='year', type=int, location=OpenApiParameter.QUERY, required=False),
+            OpenApiParameter(name='search', type=str, location=OpenApiParameter.QUERY, required=False,
+                             description='Enrollment number or name.'),
+        ]
+    )
+    def get(self, request):
+        params = request.query_params
+
+        try:
+            threshold = float(params.get('threshold', settings.ATTENDANCE_THRESHOLD))
+        except ValueError:
+            raise ValidationError('Threshold must be a number.')
+        if not 0 < threshold <= 100:
+            raise ValidationError('Threshold must be between 0 and 100.')
+
+        queryset = AttendanceRecord.objects.filter(
+            session__in=get_accessible_sessions(request.user),
+            student__record_status='ACTIVE',
+        ).select_related('student', 'student__user', 'student__section', 'session')
+
+        for param, field in (
+            ('subject', 'session__subject_id'),
+            ('section', 'session__section_id'),
+            ('semester', 'session__subject__semester_id'),
+        ):
+            value = params.get(param)
+            if value:
+                if not value.isdigit():
+                    raise ValidationError(f'{param.capitalize()} must be an ID.')
+                queryset = queryset.filter(**{field: int(value)})
+
+        for param, lookup, low, high in (
+            ('month', 'session__attendance_date__month', 1, 12),
+            ('year', 'session__attendance_date__year', 1, 9999),
+        ):
+            value = params.get(param)
+            if value:
+                if not value.isdigit() or not low <= int(value) <= high:
+                    raise ValidationError(f'Please provide a valid {param}.')
+                queryset = queryset.filter(**{lookup: int(value)})
+
+        search = (params.get('search') or '').strip()
+        for term in search.split():
+            queryset = queryset.filter(
+                Q(student__enrollment_number__icontains=term)
+                | Q(student__user__first_name__icontains=term)
+                | Q(student__user__last_name__icontains=term)
+                | Q(student__user__username__icontains=term)
+            )
+
+        by_student = {}
+        for record in queryset:
+            entry = by_student.setdefault(record.student_id, {'student': record.student, 'records': []})
+            entry['records'].append(record)
+
+        low = []
+        for entry in by_student.values():
+            stats = calculate_statistics(entry['records'])
+            percentage = stats['attendance_percentage']
+            if percentage >= threshold:
+                continue
+            m = threshold / 100
+            # Classes in a row they must attend to get back up to the threshold
+            to_recover = math.ceil((m * stats['total_sessions'] - stats['attended']) / (1 - m)) if m < 1 else None
+            student = entry['student']
+            low.append({
+                'student_id': student.id,
+                'name': student.user.get_full_name() or student.user.username,
+                'enrollment_number': student.enrollment_number,
+                'section': student.section.name if student.section else None,
+                'attended': stats['attended'],
+                'total_sessions': stats['total_sessions'],
+                'absent': stats['absent'],
+                'attendance_percentage': percentage,
+                'classes_to_recover': to_recover,
+            })
+
+        low.sort(key=lambda row: (row['attendance_percentage'], row['enrollment_number']))
+        return Response({
+            'threshold': threshold,
+            'students_checked': len(by_student),
+            'count': len(low),
+            'students': low,
         })

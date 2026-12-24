@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import  { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import api from '../../services/api';
 import { AlertCircle, Edit2, Trash2, ArrowLeft, Pin, PinOff, Calendar } from 'lucide-react';
@@ -13,11 +13,6 @@ export default function NoticeDetail() {
   const [submitting, setSubmitting] = useState(false);
   const [userRole, setUserRole] = useState(null);
 
-  useEffect(() => {
-    loadNotice();
-    getUserRole();
-  }, [id]);
-
   const getUserRole = async () => {
     try {
       const response = await api.get('/auth/user-role/');
@@ -29,7 +24,6 @@ export default function NoticeDetail() {
 
   const loadNotice = async () => {
     try {
-      setLoading(true);
       const response = await api.get(`/notices/notices/${id}/`);
       setNotice(response.data);
       setError(null);
@@ -40,6 +34,15 @@ export default function NoticeDetail() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    // Start loading from a callback so the effect itself sets no state
+    const timer = setTimeout(() => {
+      loadNotice();
+      getUserRole();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [id]);
 
   const handlePublish = async () => {
     try {
@@ -105,22 +108,22 @@ export default function NoticeDetail() {
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
-        <AlertCircle className="text-red-600" size={20} />
-        <p className="text-red-700">{error}</p>
+      <div className="bg-danger/10 border border-danger/30 rounded-lg p-4 flex items-center gap-3">
+        <AlertCircle className="text-danger" size={20} />
+        <p className="text-danger">{error}</p>
       </div>
     );
   }
 
   if (!notice) {
-    return <div className="text-gray-600">Notice not found</div>;
+    return <div className="text-ink-secondary">Notice not found</div>;
   }
 
   const isFacultyOrAdmin = userRole === 'FACULTY' || userRole === 'ADMIN';
@@ -128,31 +131,31 @@ export default function NoticeDetail() {
   return (
     <div className="max-w-4xl">
       {/* Header */}
-      <div className="flex items-center gap-4 mb-6">
+      <div className="flex items-start gap-4 mb-6">
         <button
           onClick={() => navigate(-1)}
-          className="p-2 hover:bg-gray-100 rounded-lg transition"
+          className="p-2 hover:bg-surface-secondary rounded-lg transition"
         >
-          <ArrowLeft size={24} className="text-gray-600" />
+          <ArrowLeft size={24} className="text-ink-secondary" />
         </button>
-        <h1 className="text-3xl font-bold text-gray-900">{notice.title}</h1>
+        <h1 className="text-base sm:text-xl font-bold text-ink">{notice.title}</h1>
       </div>
 
-      <div className="bg-white rounded-lg border border-gray-200 p-6">
+      <div className="bg-surface rounded-lg border border-line p-6">
         {/* Status Bar */}
-        <div className="flex flex-wrap items-center gap-3 mb-6 pb-6 border-b border-gray-200">
+        <div className="flex flex-wrap items-center gap-3 mb-6 pb-6 border-b border-line">
           {!notice.is_published ? (
-            <span className="px-3 py-1 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded-full">
+            <span className="px-3 py-1 bg-warning/15 text-warning text-xs font-semibold rounded-full">
               Draft
             </span>
           ) : (
-            <span className="px-3 py-1 bg-green-100 text-green-800 text-xs font-semibold rounded-full">
+            <span className="px-3 py-1 bg-success/15 text-success text-xs font-semibold rounded-full">
               Published
             </span>
           )}
 
           {notice.is_pinned && (
-            <span className="px-3 py-1 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded-full flex items-center gap-1">
+            <span className="px-3 py-1 bg-warning/15 text-warning text-xs font-semibold rounded-full flex items-center gap-1">
               <Pin size={12} />
               Pinned
             </span>
@@ -162,17 +165,17 @@ export default function NoticeDetail() {
             <div className="flex gap-2 ml-auto">
               <Link
                 to={`/faculty/notices/${id}/edit`}
-                className="p-2 hover:bg-gray-100 rounded-lg transition"
+                className="p-2 hover:bg-surface-secondary rounded-lg transition"
                 title="Edit"
               >
-                <Edit2 size={18} className="text-blue-600" />
+                <Edit2 size={18} className="text-primary" />
               </Link>
 
               {!notice.is_published ? (
                 <button
                   onClick={handlePublish}
                   disabled={submitting}
-                  className="px-3 py-1 bg-green-600 hover:bg-green-700 text-white text-xs font-semibold rounded-lg transition disabled:opacity-50"
+                  className="px-3 py-1 bg-success hover:bg-success/90 text-white text-xs font-semibold rounded-lg transition disabled:opacity-50"
                 >
                   Publish
                 </button>
@@ -180,7 +183,7 @@ export default function NoticeDetail() {
                 <button
                   onClick={handleUnpublish}
                   disabled={submitting}
-                  className="px-3 py-1 bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold rounded-lg transition disabled:opacity-50"
+                  className="px-3 py-1 bg-warning hover:bg-warning/90 text-white text-xs font-semibold rounded-lg transition disabled:opacity-50"
                 >
                   Unpublish
                 </button>
@@ -190,13 +193,13 @@ export default function NoticeDetail() {
                 <button
                   onClick={handlePin}
                   disabled={submitting}
-                  className="p-2 hover:bg-yellow-100 rounded-lg transition disabled:opacity-50"
+                  className="p-2 hover:bg-warning/20 rounded-lg transition disabled:opacity-50"
                   title={notice.is_pinned ? 'Unpin' : 'Pin'}
                 >
                   {notice.is_pinned ? (
-                    <PinOff size={18} className="text-yellow-600" />
+                    <PinOff size={18} className="text-warning" />
                   ) : (
-                    <Pin size={18} className="text-gray-600" />
+                    <Pin size={18} className="text-ink-secondary" />
                   )}
                 </button>
               )}
@@ -204,17 +207,17 @@ export default function NoticeDetail() {
               <button
                 onClick={handleDelete}
                 disabled={submitting}
-                className="p-2 hover:bg-red-100 rounded-lg transition disabled:opacity-50"
+                className="p-2 hover:bg-danger/20 rounded-lg transition disabled:opacity-50"
                 title="Delete"
               >
-                <Trash2 size={18} className="text-red-600" />
+                <Trash2 size={18} className="text-danger" />
               </button>
             </div>
           )}
         </div>
 
         {/* Metadata */}
-        <div className="flex flex-wrap gap-6 mb-6 pb-6 border-b border-gray-200 text-sm text-gray-600">
+        <div className="flex flex-wrap gap-6 mb-6 pb-6 border-b border-line text-sm text-ink-secondary">
           <div className="flex items-center gap-2">
             <Calendar size={16} />
             <span>
@@ -227,12 +230,12 @@ export default function NoticeDetail() {
             </span>
           </div>
           {notice.category && (
-            <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-semibold">
+            <span className="px-2 py-1 bg-primary/15 text-primary-dark rounded-full text-xs font-semibold">
               {notice.category}
             </span>
           )}
           {notice.audience_type && (
-            <span className="px-2 py-1 bg-purple-100 text-purple-700 rounded-full text-xs font-semibold">
+            <span className="px-2 py-1 bg-info/15 text-info rounded-full text-xs font-semibold">
               Audience: {notice.audience_type}
             </span>
           )}
@@ -240,7 +243,7 @@ export default function NoticeDetail() {
 
         {/* Content */}
         <div className="prose prose-sm max-w-none">
-          <div className="text-gray-700 whitespace-pre-wrap leading-relaxed">
+          <div className="text-ink-secondary whitespace-pre-wrap leading-relaxed">
             {notice.content}
           </div>
         </div>

@@ -42,6 +42,7 @@ export const NAV = {
   STUDENT: [
     { to: "/student", label: "Home", icon: House, end: true },
     { to: "/student/record", label: "My record", icon: IdCard },
+    { to: "/student/attendance", label: "Attendance", icon: CheckSquare },
     { to: "/student/timetable", label: "Schedule", icon: Calendar },
     { to: "/student/assignments", label: "Assignments", icon: FileText },
     { to: "/student/notices", label: "Notices", icon: MessageSquare },

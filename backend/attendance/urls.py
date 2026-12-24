@@ -56,6 +56,11 @@ urlpatterns = [
         name='subject-attendance-report'
     ),
     path(
+        'reports/low/',
+        views.LowAttendanceReportView.as_view(),
+        name='low-attendance-report'
+    ),
+    path(
         'reports/monthly/',
         views.MonthlyAttendanceReportView.as_view(),
         name='monthly-attendance-report'
