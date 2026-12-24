@@ -1,6 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import api from "../../services/api";
 import PageHeader, { AddButtons } from "../../components/admin/PageHeader";
 import { ROLE_LABEL, fullName } from "../../components/admin/labels";
@@ -27,6 +38,29 @@ function Overview() {
   const [stats, setStats] = useState(null);
   const [waiting, setWaiting] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [dashboard, setDashboard] = useState(null);
+  const [dashboardFailed, setDashboardFailed] = useState(false);
+  const [filters, setFilters] = useState({
+    date_from: "",
+    date_to: "",
+    department: "",
+    semester: "",
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get("/dashboard/", { params: Object.fromEntries(Object.entries(filters).filter(([, value]) => value)) })
+      .then((response) => {
+        if (cancelled) return;
+        setDashboard(response.data);
+        setDashboardFailed(false);
+      })
+      .catch(() => !cancelled && setDashboardFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [filters]);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,9 +83,149 @@ function Overview() {
     <>
       <PageHeader
         title="Overview"
-        description="Who has an account, and who still hasn't used it."
+        description="College activity, student enrollment, and account status."
         actions={<AddButtons />}
       />
+
+      <section aria-label="Dashboard filters" className="mt-5 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-surface p-4">
+        <label className="grid gap-1 text-sm text-ink-secondary">
+          From
+          <input
+            type="date"
+            value={filters.date_from}
+            onChange={(event) => setFilters((current) => ({ ...current, date_from: event.target.value }))}
+            className="h-10 rounded-lg border border-line-strong bg-surface px-3 text-ink"
+          />
+        </label>
+        <label className="grid gap-1 text-sm text-ink-secondary">
+          To
+          <input
+            type="date"
+            value={filters.date_to}
+            onChange={(event) => setFilters((current) => ({ ...current, date_to: event.target.value }))}
+            className="h-10 rounded-lg border border-line-strong bg-surface px-3 text-ink"
+          />
+        </label>
+        <label className="grid gap-1 text-sm text-ink-secondary">
+          Department
+          <select
+            value={filters.department}
+            onChange={(event) => setFilters((current) => ({ ...current, department: event.target.value }))}
+            className="h-10 min-w-44 rounded-lg border border-line-strong bg-surface px-3 text-ink"
+          >
+            <option value="">All departments</option>
+            {dashboard?.filters.departments.map((department) => (
+              <option key={department.id} value={department.id}>{department.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm text-ink-secondary">
+          Semester
+          <select
+            value={filters.semester}
+            onChange={(event) => setFilters((current) => ({ ...current, semester: event.target.value }))}
+            className="h-10 min-w-44 rounded-lg border border-line-strong bg-surface px-3 text-ink"
+          >
+            <option value="">All semesters</option>
+            {dashboard?.filters.semesters.map((semester) => (
+              <option key={semester.id} value={semester.id}>
+                Semester {semester.number} · {semester.academic_year__name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          onClick={() => setFilters({ date_from: "", date_to: "", department: "", semester: "" })}
+          className="h-10 cursor-pointer rounded-lg px-3 text-sm font-medium text-primary hover:bg-primary/5"
+        >
+          Clear filters
+        </button>
+      </section>
+
+      {dashboardFailed && (
+        <p role="alert" className="mt-4 rounded-lg bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
+          Couldn't load dashboard analytics. Check that the backend is running.
+        </p>
+      )}
+
+      <section aria-label="Dashboard statistics" className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          ["Total students", "total_students"],
+          ["Total faculty", "total_faculty"],
+          ["Departments", "total_departments"],
+          ["Active subjects", "total_subjects"],
+          ["Active students", "active_students"],
+          ["Active faculty", "active_faculty"],
+          ["Today's classes", "todays_classes"],
+          ["Today's attendance", "todays_attendance"],
+          ["Pending assignments", "pending_assignments"],
+          ["Upcoming events", "upcoming_events"],
+          ["Active notices", "active_notices"],
+        ].map(([label, key]) => {
+          const value = dashboard?.stats[key];
+          return (
+            <article key={key} className="rounded-xl border border-line bg-surface p-4">
+              <h2 className="text-sm font-medium text-ink-secondary">{label}</h2>
+              <p className="mt-2 text-2xl font-semibold">
+                {value === null || value === undefined ? "—" : value}
+              </p>
+              {(value === null || value === undefined) && (
+                <p className="mt-1 text-xs text-ink-muted">Module data not available</p>
+              )}
+            </article>
+          );
+        })}
+      </section>
+
+      <section aria-label="Dashboard charts" className="mt-4 grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Student distribution by department">
+          {dashboard?.student_distribution.length ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={dashboard.student_distribution} margin={{ top: 8, right: 12, left: -20, bottom: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="department" tick={{ fontSize: 12 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                <Tooltip />
+                <Bar dataKey="students" name="Students" fill="#1f5c4b" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : <ChartEmpty loading={!dashboard} />}
+        </ChartCard>
+        <ChartCard title="Enrollment trends">
+          {dashboard?.enrollment_trends.length ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={dashboard.enrollment_trends} margin={{ top: 8, right: 12, left: -20, bottom: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                <Tooltip />
+                <Line type="monotone" dataKey="students" name="Enrolled" stroke="#1f5c4b" strokeWidth={2} />
+              </LineChart>
+            </ResponsiveContainer>
+          ) : <ChartEmpty loading={!dashboard} />}
+        </ChartCard>
+        <ChartCard title="Faculty distribution">
+          <ChartEmpty loading={!dashboard} unavailable />
+        </ChartCard>
+        <ChartCard title="Attendance, assignments, and event participation">
+          <ChartEmpty loading={!dashboard} unavailable />
+        </ChartCard>
+      </section>
+
+      {dashboard?.recent_activities.length > 0 && (
+        <section className="mt-4 rounded-xl border border-line bg-surface p-4">
+          <h2 className="font-semibold">Recent student registrations</h2>
+          <ul className="mt-2 divide-y divide-line">
+            {dashboard.recent_activities.map((activity) => (
+              <li key={activity.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+                <span className="font-medium">{activity.student} <span className="font-normal text-ink-secondary">· {activity.enrollment_number} · {activity.department}</span></span>
+                <time className="text-ink-muted">{formatDistanceToNow(new Date(activity.created_at), { addSuffix: true })}</time>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {failed && (
         <p
@@ -183,6 +357,23 @@ function Overview() {
         </section>
       </div>
     </>
+  );
+}
+
+function ChartCard({ title, children }) {
+  return (
+    <section className="rounded-xl border border-line bg-surface p-4">
+      <h2 className="font-semibold">{title}</h2>
+      <div className="mt-3 h-64">{children}</div>
+    </section>
+  );
+}
+
+function ChartEmpty({ loading, unavailable = false }) {
+  return (
+    <div className="flex h-full items-center justify-center rounded-lg bg-background px-5 text-center text-sm text-ink-secondary">
+      {loading ? "Loading chart…" : unavailable ? "The required module data is not available yet." : "No data for these filters."}
+    </div>
   );
 }
 

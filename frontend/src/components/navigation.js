@@ -1,6 +1,7 @@
 import {
   BookOpen,
   Building2,
+  ClipboardList,
   GraduationCap,
   House,
   IdCard,
@@ -14,6 +15,7 @@ export const NAV = {
   ADMIN: [
     { to: "/admin", label: "Overview", icon: LayoutGrid, end: true },
     { to: "/admin/students", label: "Students", icon: GraduationCap },
+    { to: "/admin/reports/students", label: "Reports", icon: ClipboardList },
     { to: "/admin/departments", label: "Departments", icon: Building2 },
     { to: "/admin/academics", label: "Academics", icon: BookOpen },
     { to: "/admin/users", label: "Users", icon: Users },

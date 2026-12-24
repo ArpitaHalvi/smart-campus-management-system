@@ -9,6 +9,9 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import AdminLayout from "./components/admin/AdminLayout";
 import Overview from "./pages/admin/Overview";
+import StudentReports from "./pages/admin/StudentReports";
+import FacultyReports from "./pages/admin/FacultyReports";
+import ReportsHome from "./pages/admin/ReportsHome";
 import Users from "./pages/admin/Users";
 import AddUser from "./pages/admin/AddUser";
 import RoleHome from "./pages/RoleHome";
@@ -61,6 +64,9 @@ function App() {
             }
           >
             <Route index element={<Overview />} />
+            <Route path="reports" element={<ReportsHome />} />
+            <Route path="reports/students" element={<StudentReports />} />
+            <Route path="reports/faculty" element={<FacultyReports />} />
             <Route path="users" element={<Users />} />
             <Route path="users/new" element={<AddUser />} />
             <Route path="students" element={<StudentsList />} />
