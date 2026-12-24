@@ -1,3 +1,7 @@
 from django.urls import path
 
-urlpatterns = []
+from .views import AdminDashboardView
+
+urlpatterns = [
+    path('', AdminDashboardView.as_view(), name='admin-dashboard'),
+]
